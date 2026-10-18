@@ -14,7 +14,11 @@ after your allowance is exhausted.
 - Reuses the release pipeline's pinned dependencies, Xcode, Expo prebuild, and
   iOS 17 CocoaPods configuration.
 - Requires an already installed iOS 17+ simulator runtime; never downloads one.
-- Builds an unsigned **Release** app for the simulator, without Metro.
+- Builds a **Release** app for the simulator without Metro, then locally ad-hoc
+  signs that simulator product with isolated keychain entitlements.
+- Verifies the signature and the actual application-identifier/access-group
+  entitlements before installing it. This does not use Apple certificates,
+  provisioning profiles, or a paid signing service, and never touches the device archive.
 - Launches it on both iPhone and iPad simulators and monitors each app process
   for 30 seconds.
 - Saves screenshots at 5 and 30 seconds, native/stdout logs, recent crash reports,
@@ -37,12 +41,18 @@ Afterward inspect the build's artifacts:
 - `crash-reports/*.ips` or `*.crash`, when Apple's crash reporter produced them.
 - `simulator-build.log` or `failure.txt` if setup/build failed.
 - `simctl-launch-help.log`: output-redirection support is checked before compilation.
+- `simulator-signing.log` and `simulator-signing.json`: local signature verification
+  and non-secret simulator entitlement metadata.
 
 The checker does not use the blocking `simctl launch --console` command to obtain
 a PID. It redirects app stdout/stderr to files and reads the separate launch
 response. A missing PID is a launch-verification failure, not evidence that the
 app crashed. A verified process that disappears is reported as `process_exited`.
 The result also records which phase failed.
+Cold simulator launch metadata has a bounded 180-second timeout. A timeout includes
+its duration and log filename; it is not converted into a guessed successful PID.
+If native logs contain missing keychain-entitlement errors (`-34018`), a surviving
+process is classified as `invalid_test_environment` rather than a passing result.
 
 Artifact patterns exclude compiler intermediates and downloaded SDK source files.
 
@@ -55,6 +65,12 @@ before submitting to Apple.
 Local checks: `node --test scripts/ios-startup-check.test.mjs`.
 The native check itself requires macOS/Xcode and must not be run in Replit's
 Linux workspace.
+
+Unsigned iOS simulator products can lack keychain access even though they launch.
+Clerk and Expo SecureStore use the keychain, so an unsigned test is not equivalent
+to a properly signed installed build. Local ad-hoc signing addresses that test
+precondition; it does not prove that a blank screen or installed-device issue is
+fixed. Screenshots and a subsequent native run remain necessary.
 
 ## Clerk startup configuration
 

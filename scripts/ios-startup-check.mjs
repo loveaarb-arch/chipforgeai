@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive, simulatorLaunchArgs } from "./lib/ios-startup-utils.mjs";
+import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive, simulatorLaunchArgs, simulatorKeychainEntitlements, hasMissingKeychainEntitlements } from "./lib/ios-startup-utils.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const output = path.join(process.env.CM_BUILD_DIR || root, "startup-check");
@@ -26,7 +26,7 @@ export function command(executable, args, options = {}) {
     child.on("close", (code) => {
       clearTimeout(timer);
       log.end(() => {
-        const error = spawnError || (timedOut ? new Error(`${executable} timed out`) :
+        const error = spawnError || (timedOut ? new Error(`${executable} timed out after ${options.timeout || 120_000}ms; see ${options.log || "commands.log"}`) :
           code !== 0 ? new Error(`${executable} exited with ${code}; see ${options.log || "commands.log"}`) : null);
         if (error && !options.allowFailure) reject(error);
         else resolve({ code, stdout, stderr, error: error?.message });
@@ -68,6 +68,41 @@ async function buildApp() {
   const expectedId = JSON.parse(fs.readFileSync(path.join(root, "artifacts/chipforge/app.json"), "utf8")).expo.ios.bundleIdentifier;
   if (bundleId !== expectedId) throw new Error("Simulator app bundle identifier does not match app.json.");
   return { app, bundleId, executable: executable.stdout.trim() };
+}
+
+export async function signSimulatorApp(appInfo, run = command, destination = output) {
+  const { applicationIdentifier, plist } = simulatorKeychainEntitlements(appInfo.bundleId);
+  const entitlements = path.join(destination, "simulator-keychain-entitlements.plist");
+  const signedEntitlements = path.join(destination, "simulator-signed-entitlements.plist");
+  fs.writeFileSync(entitlements, plist);
+  const options = { log: "simulator-signing.log" };
+  // Local ad-hoc signing only. No identity, provisioning profile, account or upload.
+  // This operates on the simulator build product, never the signed device archive.
+  await run("/usr/bin/codesign", [
+    "--force", "--deep", "--sign", "-", "--entitlements", entitlements,
+    "--timestamp=none", appInfo.app,
+  ], options);
+  await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", appInfo.app], options);
+  const displayed = await run("/usr/bin/codesign", [
+    "--display", "--entitlements", ":-", appInfo.app,
+  ], { ...options, capture: true });
+  fs.writeFileSync(signedEntitlements, displayed.stdout);
+  for (const key of ["application-identifier", "keychain-access-groups:0"]) {
+    const result = await run("/usr/libexec/PlistBuddy", [
+      "-c", `Print :${key}`, signedEntitlements,
+    ], { ...options, capture: true });
+    if (result.stdout.trim() !== applicationIdentifier) {
+      throw new Error(`Simulator signing entitlement ${key} does not match; see simulator-signing.log`);
+    }
+  }
+  fs.writeFileSync(path.join(destination, "simulator-signing.json"), JSON.stringify({
+    scope: "Local simulator ad-hoc signature only; not a distribution signature",
+    bundleId: appInfo.bundleId,
+    applicationIdentifier,
+    keychainAccessGroups: [applicationIdentifier],
+    signatureVerified: true,
+    entitlementsVerified: true,
+  }, null, 2));
 }
 
 export function attach(executable, args, destination) {
@@ -116,7 +151,9 @@ export async function launchSimulatorApp(deviceId, bundleId, folder, run = comma
   const stderrPath = path.join(folder, "app-stderr.log");
   for (const file of [stdoutPath, stderrPath]) fs.closeSync(fs.openSync(file, "a"));
   const launched = await run("xcrun", simulatorLaunchArgs(deviceId, bundleId, stdoutPath, stderrPath), {
-    capture: true, timeout: 60_000,
+    // Fresh iOS simulator launches can exceed 60s before returning launch metadata.
+    // Keep a bounded wait and still require the real response, never infer a PID.
+    capture: true, timeout: 180_000,
     log: path.relative(output, path.join(folder, "launch-console.log")),
   });
   const pid = parseLaunchPid(`${launched.stdout}\n${launched.stderr}`, bundleId);
@@ -181,6 +218,14 @@ async function checkDevice(target, appInfo) {
         }
       }
     }
+    const nativeLog = path.join(folder, "native-console.log");
+    if (fs.existsSync(nativeLog)) {
+      result.keychainAccessDenied = hasMissingKeychainEntitlements(fs.readFileSync(nativeLog, "utf8"));
+      if (result.status === "survived_30_seconds" && result.keychainAccessDenied) {
+        result.status = "invalid_test_environment";
+        result.error = "Simulator keychain access was denied (-34018); inspect simulator-signing.log and native-console.log. Process survival is not a readiness pass.";
+      }
+    }
     fs.writeFileSync(path.join(folder, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
   }
   return result;
@@ -199,10 +244,12 @@ async function main() {
   const inventory = await command("xcrun", ["simctl", "list", "--json"], { capture: true });
   const targets = chooseSimulatorTargets(JSON.parse(inventory.stdout));
   const appInfo = await buildApp();
+  console.log("Applying and verifying a local simulator-only ad-hoc signature for keychain access...");
+  await signSimulatorApp(appInfo);
   const results = [];
   for (const target of targets) results.push(await checkDevice(target, appInfo));
   fs.writeFileSync(path.join(output, "summary.json"), `${JSON.stringify({
-    scope: "Unsigned simulator Release build; no upload to Apple",
+    scope: "Locally ad-hoc-signed simulator Release build; no Apple certificate or upload",
     diagnosticAlerts: "Disabled only in this test workflow to expose original fatal errors",
     results,
   }, null, 2)}\n`);

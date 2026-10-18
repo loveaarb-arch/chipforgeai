@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive } from "./lib/ios-startup-utils.mjs";
+import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive, simulatorKeychainEntitlements, hasMissingKeychainEntitlements } from "./lib/ios-startup-utils.mjs";
 
 const types = [
   { name: "iPhone 16", identifier: "phone" },
@@ -71,11 +71,58 @@ test("checks process existence without terminating it", () => {
   assert.throws(() => pidIsAlive(123, () => { throw new Error("unexpected"); }), /unexpected/);
 });
 
+test("simulator entitlements are isolated from Apple distribution signing", () => {
+  const entitlement = simulatorKeychainEntitlements("com.example.fixture");
+  assert.equal(entitlement.applicationIdentifier, "SIMULATOR.com.example.fixture");
+  assert.match(entitlement.plist, /<key>application-identifier<\/key>/);
+  assert.match(entitlement.plist, /<key>keychain-access-groups<\/key>/);
+  assert.ok(!entitlement.plist.includes("get-task-allow"));
+  assert.throws(() => simulatorKeychainEntitlements('com.example.<invalid>'), /Invalid/);
+  assert.throws(() => simulatorKeychainEntitlements('com..fixture'), /Invalid/);
+});
+
+test("keychain-denied evidence invalidates a simulator environment, not just its process", () => {
+  assert.equal(hasMissingKeychainEntitlements("NSOSStatusErrorDomain Code=-34018"), true);
+  assert.equal(hasMissingKeychainEntitlements("Client has neither application-identifier nor keychain-access-groups entitlements"), true);
+  assert.equal(hasMissingKeychainEntitlements("This is non-critical and initialization will continue."), false);
+  assert.equal(hasMissingKeychainEntitlements("Clerk has been loaded with development keys."), false);
+});
+
+test("simulator signing uses local identity and verifies actual emitted entitlements", async () => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "chipforge-signing-test-"));
+  const { signSimulatorApp } = await import("./ios-startup-check.mjs");
+  const app = { app: path.join(temporary, "Fixture.app"), bundleId: "com.example.fixture" };
+  const { applicationIdentifier, plist } = simulatorKeychainEntitlements(app.bundleId);
+  const calls = [];
+  const run = async (executable, args) => {
+    calls.push({ executable, args });
+    return { stdout: executable.endsWith("PlistBuddy") ? applicationIdentifier : args.includes("--display") ? plist : "" };
+  };
+  try {
+    await signSimulatorApp(app, run, temporary);
+    assert.deepEqual(calls[0].args.slice(0, 5), ["--force", "--deep", "--sign", "-", "--entitlements"]);
+    assert.ok(calls[0].args.includes("--timestamp=none"));
+    assert.ok(calls[1].args.includes("--verify"));
+    assert.equal(calls.filter(c => c.executable.endsWith("PlistBuddy")).length, 2);
+    const report = JSON.parse(fs.readFileSync(path.join(temporary, "simulator-signing.json"), "utf8"));
+    assert.equal(report.entitlementsVerified, true);
+    fs.unlinkSync(path.join(temporary, "simulator-signing.json"));
+    await assert.rejects(signSimulatorApp(app, async (executable, args) => ({
+      stdout: executable.endsWith("PlistBuddy") ? "wrong-identifier" : args.includes("--display") ? plist : "",
+    }), temporary), /does not match/);
+    assert.equal(fs.existsSync(path.join(temporary, "simulator-signing.json")), false);
+    await assert.rejects(signSimulatorApp(app, async () => { throw new Error("fixture signing failure"); }, temporary), /fixture signing failure/);
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+});
+
 test("command runner captures errors, timeouts and live console output", async (t) => {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "chipforge-startup-test-"));
   const previous = process.env.CM_BUILD_DIR;
   process.env.CM_BUILD_DIR = temporary;
-  const { command, attach, stopAttachment, launchSimulatorApp } = await import("./ios-startup-check.mjs");
+  // Use a separate module instance: the signing tests also import this runner.
+  const { command, attach, stopAttachment, launchSimulatorApp } = await import(`./ios-startup-check.mjs?test=${Date.now()}`);
   const logs = path.join(temporary, "startup-check");
   fs.mkdirSync(logs);
   try {
@@ -85,7 +132,7 @@ test("command runner captures errors, timeouts and live console output", async (
     await assert.rejects(command(process.execPath, ["-e", "process.exit(7)"]), /exited with 7/);
     const failed = await command(process.execPath, ["-e", "process.exit(7)"], { allowFailure: true });
     assert.equal(failed.code, 7);
-    await assert.rejects(command(process.execPath, ["-e", "setInterval(()=>{},1000)"], { timeout: 50 }), /timed out/);
+    await assert.rejects(command(process.execPath, ["-e", "setInterval(()=>{},1000)"], { timeout: 50 }), /timed out after 50ms; see commands.log/);
     await assert.rejects(command(path.join(temporary, "missing-command"), []), /ENOENT/);
 
     const deviceFolder = path.join(logs, "iphone");
@@ -95,6 +142,7 @@ test("command runner captures errors, timeouts and live console output", async (
     await t.test("launch response is separate from app stdout/stderr and has no console attachment", async () => {
       const pid = await launchSimulatorApp(device, bundle, deviceFolder, async (executable, args, options) => {
         assert.equal(executable, "xcrun");
+        assert.equal(options.timeout, 180_000);
         assert.deepEqual(args.slice(0, 3), ["simctl", "launch", "--terminate-running-process"]);
         assert.deepEqual(args.slice(-2), [device, bundle]);
         assert.ok(!args.includes("--console"));

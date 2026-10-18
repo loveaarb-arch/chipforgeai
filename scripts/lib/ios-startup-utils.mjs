@@ -43,6 +43,28 @@ export function simulatorLaunchArgs(deviceId, bundleId, stdoutPath, stderrPath) 
   ];
 }
 
+export function simulatorKeychainEntitlements(bundleId) {
+  if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(bundleId)) {
+    throw new Error("Invalid simulator bundle identifier");
+  }
+  // An isolated simulator-only access group, not an Apple developer team ID.
+  const applicationIdentifier = `SIMULATOR.${bundleId}`;
+  return {
+    applicationIdentifier,
+    plist: `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>application-identifier</key><string>${applicationIdentifier}</string>
+<key>keychain-access-groups</key><array><string>${applicationIdentifier}</string></array>
+</dict></plist>
+`,
+  };
+}
+
+export function hasMissingKeychainEntitlements(log) {
+  return /Code=-34018|neither application-identifier nor keychain-access-groups entitlements/.test(log);
+}
+
 export function pidIsAlive(pid, signal = process.kill) {
   try {
     signal(pid, 0);

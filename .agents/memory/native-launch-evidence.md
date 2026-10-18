@@ -42,3 +42,15 @@ and terminate the app through React Native's native exception-reporting path.
 **How to apply:** Fail CI early without logging input values. Correct the external
 CI configuration rather than hiding the error, swapping native libraries, or
 silently substituting a key from another authentication environment.
+
+Authentication startup tests must include usable simulator keychain entitlements,
+not merely an executable simulator binary.
+
+**Why:** A completely unsigned test product could run while Clerk/SecureStore
+logged missing-entitlement errors. A live process with a blank window is not a
+successful authentication startup test.
+
+**How to apply:** Use and verify a local simulator-only ad-hoc signature without
+Apple credentials; keep real device distribution signing untouched. Inspect
+screenshots even when process observation passes. Treat keychain denials as an
+invalid test environment, not proof of an app or account configuration defect.
