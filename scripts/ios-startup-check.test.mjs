@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive, simulatorKeychainEntitlements, hasMissingKeychainEntitlements } from "./lib/ios-startup-utils.mjs";
+import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive, simulatorBuildArgs, hasInvalidCodeSignature, hasMissingKeychainEntitlements } from "./lib/ios-startup-utils.mjs";
 
 const types = [
   { name: "iPhone 16", identifier: "phone" },
@@ -71,14 +71,33 @@ test("checks process existence without terminating it", () => {
   assert.throws(() => pidIsAlive(123, () => { throw new Error("unexpected"); }), /unexpected/);
 });
 
-test("simulator entitlements are isolated from Apple distribution signing", () => {
-  const entitlement = simulatorKeychainEntitlements("com.example.fixture");
-  assert.equal(entitlement.applicationIdentifier, "SIMULATOR.com.example.fixture");
-  assert.match(entitlement.plist, /<key>application-identifier<\/key>/);
-  assert.match(entitlement.plist, /<key>keychain-access-groups<\/key>/);
-  assert.ok(!entitlement.plist.includes("get-task-allow"));
-  assert.throws(() => simulatorKeychainEntitlements('com.example.<invalid>'), /Invalid/);
-  assert.throws(() => simulatorKeychainEntitlements('com..fixture'), /Invalid/);
+test("Xcode signs only a Release simulator build without a team, profile or upload", () => {
+  const args = simulatorBuildArgs({
+    workspace: "Fixture.xcworkspace", scheme: "Fixture",
+    derivedData: "/tmp/fixture", reactNativePath: "/tmp/react-native",
+  });
+  assert.equal(args[args.indexOf("-sdk") + 1], "iphonesimulator");
+  assert.equal(args[args.indexOf("-destination") + 1], "generic/platform=iOS Simulator");
+  assert.equal(args[args.indexOf("-configuration") + 1], "Release");
+  for (const expected of ["CODE_SIGN_IDENTITY=-", "CODE_SIGNING_ALLOWED=YES",
+    "CODE_SIGNING_REQUIRED=YES", "AD_HOC_CODE_SIGNING_ALLOWED=YES",
+    "CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES", "DEVELOPMENT_TEAM=",
+    "PROVISIONING_PROFILE=", "PROVISIONING_PROFILE_SPECIFIER="]) {
+    assert.ok(args.includes(expected), expected);
+  }
+  for (const forbidden of ["archive", "-exportArchive", "-allowProvisioningUpdates",
+    "CODE_SIGNING_ALLOWED=NO", "CODE_SIGN_ENTITLEMENTS="]) {
+    assert.ok(!args.some(arg => arg === forbidden || arg.startsWith(forbidden + "SIMULATOR")));
+  }
+  assert.ok(!args.some(arg => arg.includes("SIMULATOR.")));
+});
+
+test("code-signature rejection is distinguished from the TestFlight abort", () => {
+  assert.equal(hasInvalidCodeSignature('{"namespace":"CODESIGNING","indicator":"Taskgated Invalid Signature"}'), true);
+  assert.equal(hasInvalidCodeSignature("SIGKILL (Code Signature Invalid)"), true);
+  assert.equal(hasInvalidCodeSignature('{"namespace": "CODESIGNING"}'), true);
+  assert.equal(hasInvalidCodeSignature('{"signal":"SIGABRT","namespace":"SIGNAL"}'), false);
+  assert.equal(hasInvalidCodeSignature("App launch failed"), false);
 });
 
 test("keychain-denied evidence invalidates a simulator environment, not just its process", () => {
@@ -88,30 +107,38 @@ test("keychain-denied evidence invalidates a simulator environment, not just its
   assert.equal(hasMissingKeychainEntitlements("Clerk has been loaded with development keys."), false);
 });
 
-test("simulator signing uses local identity and verifies actual emitted entitlements", async () => {
+test("signature verification is read-only and does not mistake static checks for launch success", async () => {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "chipforge-signing-test-"));
-  const { signSimulatorApp } = await import("./ios-startup-check.mjs");
-  const app = { app: path.join(temporary, "Fixture.app"), bundleId: "com.example.fixture" };
-  const { applicationIdentifier, plist } = simulatorKeychainEntitlements(app.bundleId);
+  const { verifySimulatorSignature } = await import("./ios-startup-check.mjs");
+  const app = { app: path.join(temporary, "Fixture.app"), bundleId: "com.example.fixture", executable: "Fixture" };
   const calls = [];
   const run = async (executable, args) => {
     calls.push({ executable, args });
-    return { stdout: executable.endsWith("PlistBuddy") ? applicationIdentifier : args.includes("--display") ? plist : "" };
+    return args.includes("--display") ? { stdout: "", stderr: "Signature=adhoc\n" } :
+      { stdout: executable === "xcrun" ? "sectname __entitlements\nsectname __ents_der\n" : "" };
   };
   try {
-    await signSimulatorApp(app, run, temporary);
-    assert.deepEqual(calls[0].args.slice(0, 5), ["--force", "--deep", "--sign", "-", "--entitlements"]);
-    assert.ok(calls[0].args.includes("--timestamp=none"));
-    assert.ok(calls[1].args.includes("--verify"));
-    assert.equal(calls.filter(c => c.executable.endsWith("PlistBuddy")).length, 2);
+    await verifySimulatorSignature(app, run, temporary);
+    assert.deepEqual(calls[0].args, ["--verify", "--deep", "--strict", app.app]);
+    assert.ok(calls.every(c => !c.args.includes("--sign") && !c.args.includes("--force") && !c.args.includes("--entitlements")));
+    assert.deepEqual(calls[2].args, ["otool", "-l", path.join(app.app, app.executable)]);
     const report = JSON.parse(fs.readFileSync(path.join(temporary, "simulator-signing.json"), "utf8"));
-    assert.equal(report.entitlementsVerified, true);
-    fs.unlinkSync(path.join(temporary, "simulator-signing.json"));
-    await assert.rejects(signSimulatorApp(app, async (executable, args) => ({
-      stdout: executable.endsWith("PlistBuddy") ? "wrong-identifier" : args.includes("--display") ? plist : "",
-    }), temporary), /does not match/);
+    assert.equal(report.signingOwner, "Xcode");
+    assert.equal(report.signatureVerified, true);
+    assert.equal(report.hasLinkedSimulatedEntitlements, true);
+    assert.equal(report.hasLinkedSimulatedDER, true);
+    assert.equal(report.launchVerified, false);
+    // A failed new check must remove an older successful metadata report.
+    await assert.rejects(verifySimulatorSignature(app, async () => ({ stdout: "Signature=Developer ID" }),
+      temporary), /Expected Xcode's local ad-hoc/);
     assert.equal(fs.existsSync(path.join(temporary, "simulator-signing.json")), false);
-    await assert.rejects(signSimulatorApp(app, async () => { throw new Error("fixture signing failure"); }, temporary), /fixture signing failure/);
+    await assert.rejects(verifySimulatorSignature(app, async () => { throw new Error("fixture signature failure"); }, temporary), /fixture signature failure/);
+    await verifySimulatorSignature(app, async (_executable, args) => ({
+      stdout: args.includes("--display") ? "Signature=adhoc\n" : "",
+    }), temporary);
+    const missing = JSON.parse(fs.readFileSync(path.join(temporary, "simulator-signing.json"), "utf8"));
+    assert.equal(missing.hasLinkedSimulatedEntitlements, false);
+    assert.equal(missing.launchVerified, false);
   } finally {
     fs.rmSync(temporary, { recursive: true, force: true });
   }

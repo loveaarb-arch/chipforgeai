@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive, simulatorLaunchArgs, simulatorKeychainEntitlements, hasMissingKeychainEntitlements } from "./lib/ios-startup-utils.mjs";
+import { chooseSimulatorTargets, parseLaunchPid, pidIsAlive, simulatorLaunchArgs, simulatorBuildArgs, hasInvalidCodeSignature, hasMissingKeychainEntitlements } from "./lib/ios-startup-utils.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const output = path.join(process.env.CM_BUILD_DIR || root, "startup-check");
@@ -45,14 +45,10 @@ async function buildApp() {
   const listed = await command("xcodebuild", ["-list", "-workspace", workspace.name, "-json"], { cwd: ios, capture: true });
   if (!JSON.parse(listed.stdout).workspace?.schemes?.includes(scheme)) throw new Error(`App scheme ${scheme} was not found.`);
   const rn = fs.realpathSync(path.join(root, "artifacts/chipforge/node_modules/react-native"));
-  console.log(`Building an unsigned Release simulator app: ${scheme}`);
-  await command("xcodebuild", [
-    "build", "-workspace", workspace.name, "-scheme", scheme,
-    "-configuration", "Release", "-sdk", "iphonesimulator",
-    "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", path.join(output, "derived-data"),
-    "CODE_SIGN_IDENTITY=", "CODE_SIGNING_REQUIRED=NO", "CODE_SIGNING_ALLOWED=NO",
-    `REACT_NATIVE_PATH=${rn}`, "IPHONEOS_DEPLOYMENT_TARGET=17.0",
-  ], {
+  console.log(`Building an Xcode ad-hoc-signed Release simulator app: ${scheme}`);
+  await command("xcodebuild", simulatorBuildArgs({
+    workspace: workspace.name, scheme, derivedData: path.join(output, "derived-data"), reactNativePath: rn,
+  }), {
     cwd: ios, log: "simulator-build.log", timeout: 45 * 60_000,
     env: { NODE_ENV: "production", RCT_NO_LAUNCH_PACKAGER: "1", SOURCEMAP_FILE: path.join(output, "simulator-bundle.jsbundle.map") },
   });
@@ -70,38 +66,31 @@ async function buildApp() {
   return { app, bundleId, executable: executable.stdout.trim() };
 }
 
-export async function signSimulatorApp(appInfo, run = command, destination = output) {
-  const { applicationIdentifier, plist } = simulatorKeychainEntitlements(appInfo.bundleId);
-  const entitlements = path.join(destination, "simulator-keychain-entitlements.plist");
-  const signedEntitlements = path.join(destination, "simulator-signed-entitlements.plist");
-  fs.writeFileSync(entitlements, plist);
+export async function verifySimulatorSignature(appInfo, run = command, destination = output) {
+  // Read-only verification. Never recursively re-sign frameworks with app
+  // entitlements or invent a team/application identifier after the Xcode build.
+  const reportPath = path.join(destination, "simulator-signing.json");
+  fs.rmSync(reportPath, { force: true });
   const options = { log: "simulator-signing.log" };
-  // Local ad-hoc signing only. No identity, provisioning profile, account or upload.
-  // This operates on the simulator build product, never the signed device archive.
-  await run("/usr/bin/codesign", [
-    "--force", "--deep", "--sign", "-", "--entitlements", entitlements,
-    "--timestamp=none", appInfo.app,
-  ], options);
   await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", appInfo.app], options);
-  const displayed = await run("/usr/bin/codesign", [
-    "--display", "--entitlements", ":-", appInfo.app,
+  const signature = await run("/usr/bin/codesign", [
+    "--display", "--verbose=4", appInfo.app,
   ], { ...options, capture: true });
-  fs.writeFileSync(signedEntitlements, displayed.stdout);
-  for (const key of ["application-identifier", "keychain-access-groups:0"]) {
-    const result = await run("/usr/libexec/PlistBuddy", [
-      "-c", `Print :${key}`, signedEntitlements,
-    ], { ...options, capture: true });
-    if (result.stdout.trim() !== applicationIdentifier) {
-      throw new Error(`Simulator signing entitlement ${key} does not match; see simulator-signing.log`);
-    }
+  if (!/^Signature=adhoc\s*$/m.test(`${signature.stdout}\n${signature.stderr ?? ""}`)) {
+    throw new Error("Expected Xcode's local ad-hoc simulator signature; see simulator-signing.log.");
   }
-  fs.writeFileSync(path.join(destination, "simulator-signing.json"), JSON.stringify({
-    scope: "Local simulator ad-hoc signature only; not a distribution signature",
+  const loadCommands = await run("xcrun", [
+    "otool", "-l", path.join(appInfo.app, appInfo.executable),
+  ], { log: "simulator-entitlements.log", capture: true });
+  fs.writeFileSync(reportPath, JSON.stringify({
+    scope: "Xcode-generated local simulator ad-hoc signature; not a distribution signature",
     bundleId: appInfo.bundleId,
-    applicationIdentifier,
-    keychainAccessGroups: [applicationIdentifier],
+    signingOwner: "Xcode",
     signatureVerified: true,
-    entitlementsVerified: true,
+    hasLinkedSimulatedEntitlements: /sectname __entitlements\b/.test(loadCommands.stdout),
+    hasLinkedSimulatedDER: /sectname __ents_der\b/.test(loadCommands.stdout),
+    launchVerified: false,
+    note: "Static verification only. Simulator launch, keychain access and screenshots still require inspection.",
   }, null, 2));
 }
 
@@ -226,6 +215,16 @@ async function checkDevice(target, appInfo) {
         result.error = "Simulator keychain access was denied (-34018); inspect simulator-signing.log and native-console.log. Process survival is not a readiness pass.";
       }
     }
+    const crashFolder = path.join(folder, "crash-reports");
+    const crashText = fs.existsSync(crashFolder)
+      ? fs.readdirSync(crashFolder).filter(name => /\.(ips|crash)$/.test(name))
+        .map(name => fs.readFileSync(path.join(crashFolder, name), "utf8")).join("\n")
+      : "";
+    result.codeSignatureRejected = hasInvalidCodeSignature(crashText);
+    if (result.codeSignatureRejected) {
+      result.status = "invalid_test_environment";
+      result.error = "macOS rejected the simulator code signature. This run cannot establish an app startup result; inspect crash-reports and simulator-signing.log.";
+    }
     fs.writeFileSync(path.join(folder, "result.json"), `${JSON.stringify(result, null, 2)}\n`);
   }
   return result;
@@ -244,12 +243,12 @@ async function main() {
   const inventory = await command("xcrun", ["simctl", "list", "--json"], { capture: true });
   const targets = chooseSimulatorTargets(JSON.parse(inventory.stdout));
   const appInfo = await buildApp();
-  console.log("Applying and verifying a local simulator-only ad-hoc signature for keychain access...");
-  await signSimulatorApp(appInfo);
+  console.log("Verifying Xcode's simulator signature without modifying the built app...");
+  await verifySimulatorSignature(appInfo);
   const results = [];
   for (const target of targets) results.push(await checkDevice(target, appInfo));
   fs.writeFileSync(path.join(output, "summary.json"), `${JSON.stringify({
-    scope: "Locally ad-hoc-signed simulator Release build; no Apple certificate or upload",
+    scope: "Xcode ad-hoc-signed simulator Release build; no Apple certificate or upload",
     diagnosticAlerts: "Disabled only in this test workflow to expose original fatal errors",
     results,
   }, null, 2)}\n`);

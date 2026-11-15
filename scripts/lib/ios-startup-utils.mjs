@@ -43,22 +43,23 @@ export function simulatorLaunchArgs(deviceId, bundleId, stdoutPath, stderrPath) 
   ];
 }
 
-export function simulatorKeychainEntitlements(bundleId) {
-  if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(bundleId)) {
-    throw new Error("Invalid simulator bundle identifier");
-  }
-  // An isolated simulator-only access group, not an Apple developer team ID.
-  const applicationIdentifier = `SIMULATOR.${bundleId}`;
-  return {
-    applicationIdentifier,
-    plist: `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>application-identifier</key><string>${applicationIdentifier}</string>
-<key>keychain-access-groups</key><array><string>${applicationIdentifier}</string></array>
-</dict></plist>
-`,
-  };
+export function simulatorBuildArgs({ workspace, scheme, derivedData, reactNativePath }) {
+  return [
+    "build", "-workspace", workspace, "-scheme", scheme,
+    "-configuration", "Release", "-sdk", "iphonesimulator",
+    "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", derivedData,
+    // Xcode owns nested-code signing and the simulator's linked entitlements.
+    // "-" is a local ad-hoc identity, not an Apple distribution certificate.
+    "CODE_SIGN_IDENTITY=-", "CODE_SIGNING_REQUIRED=YES", "CODE_SIGNING_ALLOWED=YES",
+    "AD_HOC_CODE_SIGNING_ALLOWED=YES", "CODE_SIGN_STYLE=Manual",
+    "DEVELOPMENT_TEAM=", "PROVISIONING_PROFILE=", "PROVISIONING_PROFILE_SPECIFIER=",
+    "CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES",
+    `REACT_NATIVE_PATH=${reactNativePath}`, "IPHONEOS_DEPLOYMENT_TARGET=17.0",
+  ];
+}
+
+export function hasInvalidCodeSignature(log) {
+  return /Taskgated Invalid Signature|SIGKILL \(Code Signature Invalid\)|"namespace"\s*:\s*"CODESIGNING"/i.test(log);
 }
 
 export function hasMissingKeychainEntitlements(log) {

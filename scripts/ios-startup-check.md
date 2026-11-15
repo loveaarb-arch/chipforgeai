@@ -14,11 +14,14 @@ after your allowance is exhausted.
 - Reuses the release pipeline's pinned dependencies, Xcode, Expo prebuild, and
   iOS 17 CocoaPods configuration.
 - Requires an already installed iOS 17+ simulator runtime; never downloads one.
-- Builds a **Release** app for the simulator without Metro, then locally ad-hoc
-  signs that simulator product with isolated keychain entitlements.
-- Verifies the signature and the actual application-identifier/access-group
-  entitlements before installing it. This does not use Apple certificates,
-  provisioning profiles, or a paid signing service, and never touches the device archive.
+- Builds a **Release** app for the simulator without Metro. Xcode performs
+  local ad-hoc signing during the build, with no Apple team or provisioning profile.
+- Does not re-sign the resulting bundle or manufacture keychain entitlements.
+  In particular, it never recursively applies app entitlements to frameworks.
+- Verifies the emitted ad-hoc signature and records whether the executable has
+  Xcode's linked simulator entitlement sections. Those sections are not equivalent
+  to `codesign --display --entitlements` output. No Apple certificate, paid
+  signing service, or device archive is involved.
 - Launches it on both iPhone and iPad simulators and monitors each app process
   for 30 seconds.
 - Saves screenshots at 5 and 30 seconds, native/stdout logs, recent crash reports,
@@ -41,8 +44,10 @@ Afterward inspect the build's artifacts:
 - `crash-reports/*.ips` or `*.crash`, when Apple's crash reporter produced them.
 - `simulator-build.log` or `failure.txt` if setup/build failed.
 - `simctl-launch-help.log`: output-redirection support is checked before compilation.
-- `simulator-signing.log` and `simulator-signing.json`: local signature verification
-  and non-secret simulator entitlement metadata.
+- `simulator-signing.log` and `simulator-signing.json`: read-only local signature
+  verification; the JSON explicitly does not attest to successful launch.
+- `simulator-entitlements.log`: Mach-O load commands used to record Xcode's
+  linked simulator entitlement sections.
 
 The checker does not use the blocking `simctl launch --console` command to obtain
 a PID. It redirects app stdout/stderr to files and reads the separate launch
@@ -53,6 +58,8 @@ Cold simulator launch metadata has a bounded 180-second timeout. A timeout inclu
 its duration and log filename; it is not converted into a guessed successful PID.
 If native logs contain missing keychain-entitlement errors (`-34018`), a surviving
 process is classified as `invalid_test_environment` rather than a passing result.
+Crash reports containing `CODESIGNING` / `Taskgated Invalid Signature` are also
+classified as `invalid_test_environment`, not as evidence of the TestFlight abort.
 
 Artifact patterns exclude compiler intermediates and downloaded SDK source files.
 
@@ -66,11 +73,17 @@ Local checks: `node --test scripts/ios-startup-check.test.mjs`.
 The native check itself requires macOS/Xcode and must not be run in Replit's
 Linux workspace.
 
-Unsigned iOS simulator products can lack keychain access even though they launch.
-Clerk and Expo SecureStore use the keychain, so an unsigned test is not equivalent
-to a properly signed installed build. Local ad-hoc signing addresses that test
-precondition; it does not prove that a blank screen or installed-device issue is
-fixed. Screenshots and a subsequent native run remain necessary.
+The previous checker disabled Xcode signing, invented a `SIMULATOR.` keychain
+identity, and recursively re-signed the app and frameworks with those app
+entitlements. The uploaded run was rejected by macOS as an invalid signature.
+Apple warns against placing app entitlements on frameworks:
+https://developer.apple.com/documentation/xcode/using-the-latest-code-signature-format
+
+The revised checker lets Xcode generate simulator signing and linked entitlements.
+This is a test-setup correction, not a verified native fix. Clerk and SecureStore
+still need usable simulator keychain access. Only a Mac run can establish that
+the simulator accepts the build; a successful static signature check or local
+Node test is not proof. No Codemagic run was started to verify this revision.
 
 ## Clerk startup configuration
 
