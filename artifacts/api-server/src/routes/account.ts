@@ -1,25 +1,14 @@
-import { clerkClient } from "@clerk/express";
 import { Router, type IRouter } from "express";
-import { hasComplimentaryAccess } from "../lib/accountAccess";
+import { verifyAccountAccess } from "../lib/paidAccess";
 import { requireAuth } from "../middlewares/requireAuth";
+import { requestLimits } from "../middlewares/requestLimits";
 
 const router: IRouter = Router();
 
-router.get("/account/access", requireAuth, async (req, res) => {
+router.get("/account/access", requireAuth, requestLimits(60, 60_000), async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
-  const ownerEmailSha256 = process.env.OWNER_ACCESS_EMAIL_SHA256;
-
-  // An unconfigured exemption must not grant access to anyone.
-  if (!ownerEmailSha256?.trim()) {
-    res.json({ complimentaryAccess: false });
-    return;
-  }
-
   try {
-    const user = await clerkClient.users.getUser(req.userId!);
-    res.json({
-      complimentaryAccess: hasComplimentaryAccess(user.emailAddresses, ownerEmailSha256),
-    });
+    res.json(await verifyAccountAccess(req.userId!));
   } catch {
     // Don't include account details or authentication data in logs/responses.
     req.log.warn("Unable to verify complimentary account access");

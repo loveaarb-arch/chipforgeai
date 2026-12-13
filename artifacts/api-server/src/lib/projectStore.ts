@@ -8,7 +8,7 @@ import {
   type ChipProjectVersionRow,
 } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
-import { decryptJson, encryptJson } from "./crypto";
+import { decryptJson, decryptText, encryptJson } from "./crypto";
 import { normalizeConnections, type ChipComponentData, type ChipConnectionData } from "./design";
 
 export interface StoredDesign {
@@ -91,9 +91,11 @@ export async function loadOwnedProject(
 export function toProjectResponse(project: ChipProjectRow) {
   const design = decryptDesign(project.encryptedDesign);
   return {
+    fpgaBuild: project.encryptedFpgaBuild
+      ? decryptJson<import("@workspace/api-zod").FpgaBuild>(project.encryptedFpgaBuild) : null,
     id: project.id,
-    name: project.name,
-    description: project.description,
+    name: decryptText(project.name),
+    description: decryptText(project.description),
     currentVersionNumber: project.currentVersionNumber,
     design: {
       components: design.components,
@@ -118,8 +120,8 @@ export function toProjectResponse(project: ChipProjectRow) {
 export function toProjectSummaryResponse(project: ChipProjectRow) {
   return {
     id: project.id,
-    name: project.name,
-    description: project.description,
+    name: decryptText(project.name),
+    description: decryptText(project.description),
     currentVersionNumber: project.currentVersionNumber,
     locked: project.locked,
     createdAt: project.createdAt,
@@ -132,8 +134,8 @@ export function toVersionResponse(version: ChipProjectVersionRow) {
   return {
     id: version.id,
     versionNumber: version.versionNumber,
-    label: version.label,
-    changeNote: version.changeNote,
+    label: decryptText(version.label),
+    changeNote: decryptText(version.changeNote),
     design: {
       components: design.components,
       connections: design.connections,
@@ -148,8 +150,8 @@ export function toVersionSummaryResponse(version: ChipProjectVersionRow) {
   return {
     id: version.id,
     versionNumber: version.versionNumber,
-    label: version.label,
-    changeNote: version.changeNote,
+    label: decryptText(version.label),
+    changeNote: decryptText(version.changeNote),
     createdAt: version.createdAt,
   };
 }
@@ -158,7 +160,7 @@ export function toChatMessageResponse(message: ChipChatMessageRow) {
   return {
     id: message.id,
     role: message.role as "user" | "assistant",
-    content: message.content,
+    content: decryptText(message.content),
     blocked: message.blocked,
     createdAt: message.createdAt,
   };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -13,7 +13,14 @@ import { useColors } from '@/hooks/useColors';
 import { AuthTextField } from '@/components/AuthTextField';
 import { PrimaryButton } from '@/components/PrimaryButton';
 
+import { startupTrace } from '../../diagnostics/trace';
+
 export default function SignInScreen() {
+  startupTrace.mark('signIn', 'started');
+  useEffect(() => {
+    startupTrace.mark('signIn', 'completed');
+    startupTrace.ready('sign-in-ready');
+  }, []);
   const { signIn, errors, fetchStatus } = useSignIn();
   const colors = useColors();
 
@@ -30,7 +37,7 @@ export default function SignInScreen() {
     } else if (signIn.status === 'needs_client_trust') {
       const { error: sendError } = await signIn.mfa.sendEmailCode();
       if (sendError) {
-        console.error('Failed to send client-trust code:', JSON.stringify(sendError));
+        console.error('Failed to send client-trust verification code.');
       }
     } else {
       console.error('Sign-in attempt not complete:', signIn.status);

@@ -1,4 +1,4 @@
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { privateAi as openai } from "./aiPrivacy";
 
 export interface ChipComponentData {
   id: string;

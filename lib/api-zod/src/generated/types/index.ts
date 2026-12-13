@@ -7,6 +7,7 @@
  */
 
 export * from './accountAccess';
+export * from './billingDocument';
 export * from './chatMessage';
 export * from './chatMessageInput';
 export * from './chatMessageRole';
@@ -25,8 +26,21 @@ export * from './chipVersionSummary';
 export * from './designFinding';
 export * from './designFindingSeverity';
 export * from './errorResponse';
+export * from './fpgaBuild';
+export * from './fpgaBuildFile';
+export * from './fpgaBuildInput';
+export * from './fpgaBuildInputLanguage';
+export * from './fpgaBuildInputMode';
+export * from './fpgaBuildMode';
+export * from './fpgaBuildStage';
+export * from './fpgaBuildStageStatus';
+export * from './fpgaBuildStatus';
+export * from './fpgaSource';
+export * from './fpgaToolchain';
 export * from './healthStatus';
 export * from './synthesisResult';
+export * from './usageAccount';
+export * from './usageSnapshot';
 export * from './validationIssue';
 export * from './validationIssueSeverity';
 export * from './validationResult';

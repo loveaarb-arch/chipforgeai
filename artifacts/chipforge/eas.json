@@ -16,7 +16,8 @@
     "production": {
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_DOMAIN": "chip-forge-ai.replit.app"
+        "EXPO_PUBLIC_DOMAIN": "chip-forge-ai.replit.app",
+        "EXPO_PUBLIC_DIAGNOSTIC_BUILD": "0"
       }
     }
   },

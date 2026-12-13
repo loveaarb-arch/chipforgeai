@@ -20,3 +20,4 @@
 export * from "./chipProjects";
 export * from "./chipProjectVersions";
 export * from "./chipChatMessages";
+export * from "./usageBilling";

@@ -44,3 +44,26 @@ export function decryptJson<T>(payload: string): T {
   ]);
   return JSON.parse(plaintext.toString("utf8")) as T;
 }
+
+const TEXT_PREFIX = "cfenc:v1:";
+
+// Versioned envelopes preserve old rows during a rolling backend update.
+// New writes always encrypt; legacy rows can be backfilled without a schema change.
+export function encryptText(value: string): string;
+export function encryptText(value: null): null;
+export function encryptText(value: string | null): string | null;
+export function encryptText(value: string | null): string | null {
+  return value === null ? null : TEXT_PREFIX + encryptJson(value);
+}
+
+export function decryptText(value: string): string;
+export function decryptText(value: null): null;
+export function decryptText(value: string | null): string | null;
+export function decryptText(value: string | null): string | null {
+  if (value === null || !value.startsWith(TEXT_PREFIX)) return value;
+  return decryptJson<string>(value.slice(TEXT_PREFIX.length));
+}
+
+export function isEncryptedText(value: string | null): boolean {
+  return value === null || value.startsWith(TEXT_PREFIX);
+}

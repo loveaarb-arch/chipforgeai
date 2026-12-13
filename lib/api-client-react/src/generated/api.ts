@@ -21,6 +21,7 @@ import type {
 
 import type {
   AccountAccess,
+  BillingDocument,
   ChatMessage,
   ChatMessageInput,
   ChatTurnResult,
@@ -33,7 +34,12 @@ import type {
   ChipVersionSaveInput,
   ChipVersionSummary,
   ErrorResponse,
+  FpgaBuild,
+  FpgaBuildFile,
+  FpgaBuildInput,
+  FpgaToolchain,
   HealthStatus,
+  UsageSnapshot,
   ValidationResult
 } from './api.schemas';
 
@@ -64,6 +70,880 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
+export const getGetAccountUsageUrl = () => {
+
+
+
+
+  return `/api/account/usage`
+}
+
+/**
+ * @summary Verified account consumption and three-month allowance
+ */
+export const getAccountUsage = async ( options?: RequestInit): Promise<UsageSnapshot> => {
+
+  return customFetch<UsageSnapshot>(getGetAccountUsageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountUsageQueryKey = () => {
+    return [
+    `/api/account/usage`
+    ] as const;
+    }
+
+
+export const getGetAccountUsageQueryOptions = <TData = Awaited<ReturnType<typeof getAccountUsage>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAccountUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountUsageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountUsage>>> = ({ signal }) => getAccountUsage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountUsage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAccountUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountUsage>>>
+export type GetAccountUsageQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Verified account consumption and three-month allowance
+ */
+
+export function useGetAccountUsage<TData = Awaited<ReturnType<typeof getAccountUsage>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAccountUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAccountUsageQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetUsageProductsUrl = () => {
+
+
+
+
+  return `/api/account/usage/products`
+}
+
+export const getUsageProducts = async ( options?: RequestInit): Promise<BillingDocument> => {
+
+  return customFetch<BillingDocument>(getGetUsageProductsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetUsageProductsQueryKey = () => {
+    return [
+    `/api/account/usage/products`
+    ] as const;
+    }
+
+
+export const getGetUsageProductsQueryOptions = <TData = Awaited<ReturnType<typeof getUsageProducts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUsageProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetUsageProductsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getUsageProducts>>> = ({ signal }) => getUsageProducts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getUsageProducts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetUsageProductsQueryResult = NonNullable<Awaited<ReturnType<typeof getUsageProducts>>>
+export type GetUsageProductsQueryError = ErrorType<unknown>
+
+
+
+export function useGetUsageProducts<TData = Awaited<ReturnType<typeof getUsageProducts>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getUsageProducts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetUsageProductsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReconcileUsagePurchasesUrl = () => {
+
+
+
+
+  return `/api/account/usage/reconcile`
+}
+
+/**
+ * @summary Re-fetch verified purchases, never trust client purchase success
+ */
+export const reconcileUsagePurchases = async ( options?: RequestInit): Promise<BillingDocument> => {
+
+  return customFetch<BillingDocument>(getReconcileUsagePurchasesUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReconcileUsagePurchasesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconcileUsagePurchases>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reconcileUsagePurchases>>, TError,void, TContext> => {
+
+const mutationKey = ['reconcileUsagePurchases'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reconcileUsagePurchases>>, void> = () => {
+
+
+          return  reconcileUsagePurchases(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReconcileUsagePurchasesMutationResult = NonNullable<Awaited<ReturnType<typeof reconcileUsagePurchases>>>
+
+    export type ReconcileUsagePurchasesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Re-fetch verified purchases, never trust client purchase success
+ */
+export const useReconcileUsagePurchases = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconcileUsagePurchases>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reconcileUsagePurchases>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getReconcileUsagePurchasesMutationOptions(options));
+    }
+
+export const getGetOwnerFinancesUrl = () => {
+
+
+
+
+  return `/api/owner/finances`
+}
+
+export const getOwnerFinances = async ( options?: RequestInit): Promise<BillingDocument> => {
+
+  return customFetch<BillingDocument>(getGetOwnerFinancesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOwnerFinancesQueryKey = () => {
+    return [
+    `/api/owner/finances`
+    ] as const;
+    }
+
+
+export const getGetOwnerFinancesQueryOptions = <TData = Awaited<ReturnType<typeof getOwnerFinances>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOwnerFinances>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOwnerFinancesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOwnerFinances>>> = ({ signal }) => getOwnerFinances({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOwnerFinances>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOwnerFinancesQueryResult = NonNullable<Awaited<ReturnType<typeof getOwnerFinances>>>
+export type GetOwnerFinancesQueryError = ErrorType<unknown>
+
+
+
+export function useGetOwnerFinances<TData = Awaited<ReturnType<typeof getOwnerFinances>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOwnerFinances>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOwnerFinancesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateOwnerBillingSettingsUrl = () => {
+
+
+
+
+  return `/api/owner/finances/settings`
+}
+
+export const updateOwnerBillingSettings = async (billingDocument: BillingDocument, options?: RequestInit): Promise<BillingDocument> => {
+
+  return customFetch<BillingDocument>(getUpdateOwnerBillingSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(billingDocument)
+  }
+);}
+
+
+
+
+
+export const getUpdateOwnerBillingSettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOwnerBillingSettings>>, TError,{data: BodyType<BillingDocument>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOwnerBillingSettings>>, TError,{data: BodyType<BillingDocument>}, TContext> => {
+
+const mutationKey = ['updateOwnerBillingSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOwnerBillingSettings>>, {data: BodyType<BillingDocument>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateOwnerBillingSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOwnerBillingSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateOwnerBillingSettings>>>
+    export type UpdateOwnerBillingSettingsMutationBody = BodyType<BillingDocument>
+    export type UpdateOwnerBillingSettingsMutationError = ErrorType<unknown>
+
+    export const useUpdateOwnerBillingSettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOwnerBillingSettings>>, TError,{data: BodyType<BillingDocument>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateOwnerBillingSettings>>,
+        TError,
+        {data: BodyType<BillingDocument>},
+        TContext
+      > => {
+      return useMutation(getUpdateOwnerBillingSettingsMutationOptions(options));
+    }
+
+export const getAddOwnerExpenseUrl = () => {
+
+
+
+
+  return `/api/owner/finances/expenses`
+}
+
+export const addOwnerExpense = async (billingDocument: BillingDocument, options?: RequestInit): Promise<BillingDocument> => {
+
+  return customFetch<BillingDocument>(getAddOwnerExpenseUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(billingDocument)
+  }
+);}
+
+
+
+
+
+export const getAddOwnerExpenseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOwnerExpense>>, TError,{data: BodyType<BillingDocument>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addOwnerExpense>>, TError,{data: BodyType<BillingDocument>}, TContext> => {
+
+const mutationKey = ['addOwnerExpense'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addOwnerExpense>>, {data: BodyType<BillingDocument>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addOwnerExpense(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddOwnerExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof addOwnerExpense>>>
+    export type AddOwnerExpenseMutationBody = BodyType<BillingDocument>
+    export type AddOwnerExpenseMutationError = ErrorType<unknown>
+
+    export const useAddOwnerExpense = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addOwnerExpense>>, TError,{data: BodyType<BillingDocument>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addOwnerExpense>>,
+        TError,
+        {data: BodyType<BillingDocument>},
+        TContext
+      > => {
+      return useMutation(getAddOwnerExpenseMutationOptions(options));
+    }
+
+export const getDeleteOwnerExpenseUrl = (expenseId: string,) => {
+
+
+
+
+  return `/api/owner/finances/expenses/${expenseId}`
+}
+
+export const deleteOwnerExpense = async (expenseId: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteOwnerExpenseUrl(expenseId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteOwnerExpenseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOwnerExpense>>, TError,{expenseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteOwnerExpense>>, TError,{expenseId: string}, TContext> => {
+
+const mutationKey = ['deleteOwnerExpense'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteOwnerExpense>>, {expenseId: string}> = (props) => {
+          const {expenseId} = props ?? {};
+
+          return  deleteOwnerExpense(expenseId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteOwnerExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof deleteOwnerExpense>>>
+
+    export type DeleteOwnerExpenseMutationError = ErrorType<unknown>
+
+    export const useDeleteOwnerExpense = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteOwnerExpense>>, TError,{expenseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteOwnerExpense>>,
+        TError,
+        {expenseId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteOwnerExpenseMutationOptions(options));
+    }
+
+export const getReconcileOwnerUsageUrl = () => {
+
+
+
+
+  return `/api/owner/finances/reconcile`
+}
+
+/**
+ * @summary Resolve an uncertain request using explicitly owner-entered provider evidence
+ */
+export const reconcileOwnerUsage = async (billingDocument: BillingDocument, options?: RequestInit): Promise<BillingDocument> => {
+
+  return customFetch<BillingDocument>(getReconcileOwnerUsageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(billingDocument)
+  }
+);}
+
+
+
+
+
+export const getReconcileOwnerUsageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconcileOwnerUsage>>, TError,{data: BodyType<BillingDocument>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reconcileOwnerUsage>>, TError,{data: BodyType<BillingDocument>}, TContext> => {
+
+const mutationKey = ['reconcileOwnerUsage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reconcileOwnerUsage>>, {data: BodyType<BillingDocument>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  reconcileOwnerUsage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReconcileOwnerUsageMutationResult = NonNullable<Awaited<ReturnType<typeof reconcileOwnerUsage>>>
+    export type ReconcileOwnerUsageMutationBody = BodyType<BillingDocument>
+    export type ReconcileOwnerUsageMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Resolve an uncertain request using explicitly owner-entered provider evidence
+ */
+export const useReconcileOwnerUsage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reconcileOwnerUsage>>, TError,{data: BodyType<BillingDocument>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reconcileOwnerUsage>>,
+        TError,
+        {data: BodyType<BillingDocument>},
+        TContext
+      > => {
+      return useMutation(getReconcileOwnerUsageMutationOptions(options));
+    }
+
+export const getGetFpgaToolchainUrl = () => {
+
+
+
+
+  return `/api/fpga/toolchain`
+}
+
+/**
+ * @summary Check availability of the open-source FPGA toolchain
+ */
+export const getFpgaToolchain = async ( options?: RequestInit): Promise<FpgaToolchain> => {
+
+  return customFetch<FpgaToolchain>(getGetFpgaToolchainUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFpgaToolchainQueryKey = () => {
+    return [
+    `/api/fpga/toolchain`
+    ] as const;
+    }
+
+
+export const getGetFpgaToolchainQueryOptions = <TData = Awaited<ReturnType<typeof getFpgaToolchain>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFpgaToolchain>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFpgaToolchainQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFpgaToolchain>>> = ({ signal }) => getFpgaToolchain({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFpgaToolchain>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFpgaToolchainQueryResult = NonNullable<Awaited<ReturnType<typeof getFpgaToolchain>>>
+export type GetFpgaToolchainQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Check availability of the open-source FPGA toolchain
+ */
+
+export function useGetFpgaToolchain<TData = Awaited<ReturnType<typeof getFpgaToolchain>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFpgaToolchain>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFpgaToolchainQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getStartFpgaBuildUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/fpga-builds`
+}
+
+/**
+ * @summary Run a real isolated FPGA build without proprietary software
+ */
+export const startFpgaBuild = async (id: number,
+    fpgaBuildInput: FpgaBuildInput, options?: RequestInit): Promise<FpgaBuild> => {
+
+  return customFetch<FpgaBuild>(getStartFpgaBuildUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(fpgaBuildInput)
+  }
+);}
+
+
+
+
+
+export const getStartFpgaBuildMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFpgaBuild>>, TError,{id: number;data: BodyType<FpgaBuildInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startFpgaBuild>>, TError,{id: number;data: BodyType<FpgaBuildInput>}, TContext> => {
+
+const mutationKey = ['startFpgaBuild'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startFpgaBuild>>, {id: number;data: BodyType<FpgaBuildInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  startFpgaBuild(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartFpgaBuildMutationResult = NonNullable<Awaited<ReturnType<typeof startFpgaBuild>>>
+    export type StartFpgaBuildMutationBody = BodyType<FpgaBuildInput>
+    export type StartFpgaBuildMutationError = ErrorType<void>
+
+    /**
+ * @summary Run a real isolated FPGA build without proprietary software
+ */
+export const useStartFpgaBuild = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startFpgaBuild>>, TError,{id: number;data: BodyType<FpgaBuildInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startFpgaBuild>>,
+        TError,
+        {id: number;data: BodyType<FpgaBuildInput>},
+        TContext
+      > => {
+      return useMutation(getStartFpgaBuildMutationOptions(options));
+    }
+
+export const getGetFpgaBuildUrl = (id: number,
+    buildId: string,) => {
+
+
+
+
+  return `/api/projects/${id}/fpga-builds/${buildId}`
+}
+
+/**
+ * @summary Get real build stages and timing results
+ */
+export const getFpgaBuild = async (id: number,
+    buildId: string, options?: RequestInit): Promise<FpgaBuild> => {
+
+  return customFetch<FpgaBuild>(getGetFpgaBuildUrl(id,buildId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFpgaBuildQueryKey = (id: number,
+    buildId: string,) => {
+    return [
+    `/api/projects/${id}/fpga-builds/${buildId}`
+    ] as const;
+    }
+
+
+export const getGetFpgaBuildQueryOptions = <TData = Awaited<ReturnType<typeof getFpgaBuild>>, TError = ErrorType<unknown>>(id: number,
+    buildId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFpgaBuild>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFpgaBuildQueryKey(id,buildId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFpgaBuild>>> = ({ signal }) => getFpgaBuild(id,buildId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && buildId !== null && buildId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFpgaBuild>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFpgaBuildQueryResult = NonNullable<Awaited<ReturnType<typeof getFpgaBuild>>>
+export type GetFpgaBuildQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get real build stages and timing results
+ */
+
+export function useGetFpgaBuild<TData = Awaited<ReturnType<typeof getFpgaBuild>>, TError = ErrorType<unknown>>(
+ id: number,
+    buildId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFpgaBuild>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFpgaBuildQueryOptions(id,buildId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetFpgaBuildFileUrl = (id: number,
+    buildId: string,
+    fileName: string,) => {
+
+
+
+
+  return `/api/projects/${id}/fpga-builds/${buildId}/files/${fileName}`
+}
+
+/**
+ * @summary Download a private build file after ownership and payment checks
+ */
+export const getFpgaBuildFile = async (id: number,
+    buildId: string,
+    fileName: string, options?: RequestInit): Promise<FpgaBuildFile> => {
+
+  return customFetch<FpgaBuildFile>(getGetFpgaBuildFileUrl(id,buildId,fileName),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFpgaBuildFileQueryKey = (id: number,
+    buildId: string,
+    fileName: string,) => {
+    return [
+    `/api/projects/${id}/fpga-builds/${buildId}/files/${fileName}`
+    ] as const;
+    }
+
+
+export const getGetFpgaBuildFileQueryOptions = <TData = Awaited<ReturnType<typeof getFpgaBuildFile>>, TError = ErrorType<unknown>>(id: number,
+    buildId: string,
+    fileName: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFpgaBuildFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFpgaBuildFileQueryKey(id,buildId,fileName);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFpgaBuildFile>>> = ({ signal }) => getFpgaBuildFile(id,buildId,fileName, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined && buildId !== null && buildId !== undefined && fileName !== null && fileName !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFpgaBuildFile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFpgaBuildFileQueryResult = NonNullable<Awaited<ReturnType<typeof getFpgaBuildFile>>>
+export type GetFpgaBuildFileQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Download a private build file after ownership and payment checks
+ */
+
+export function useGetFpgaBuildFile<TData = Awaited<ReturnType<typeof getFpgaBuildFile>>, TError = ErrorType<unknown>>(
+ id: number,
+    buildId: string,
+    fileName: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFpgaBuildFile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFpgaBuildFileQueryOptions(id,buildId,fileName,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetAccountAccessUrl = () => {
 
 
@@ -73,7 +953,7 @@ export const getGetAccountAccessUrl = () => {
 }
 
 /**
- * @summary Check complimentary access for the signed-in account
+ * @summary Verify paid or creator-only access for the signed-in account
  */
 export const getAccountAccess = async ( options?: RequestInit): Promise<AccountAccess> => {
 
@@ -120,7 +1000,7 @@ export type GetAccountAccessQueryError = ErrorType<ErrorResponse>
 
 
 /**
- * @summary Check complimentary access for the signed-in account
+ * @summary Verify paid or creator-only access for the signed-in account
  */
 
 export function useGetAccountAccess<TData = Awaited<ReturnType<typeof getAccountAccess>>, TError = ErrorType<ErrorResponse>>(

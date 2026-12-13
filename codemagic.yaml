@@ -9,7 +9,7 @@ workflows:
       groups:
         - chipforge_release
       vars:
-        EXPO_PUBLIC_DIAGNOSTIC_BUILD: "1"
+        EXPO_PUBLIC_DIAGNOSTIC_BUILD: "0"
       xcode: 26.3
       ios_signing:
         distribution_type: app_store

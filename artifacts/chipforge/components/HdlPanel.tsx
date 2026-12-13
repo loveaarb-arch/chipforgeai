@@ -5,6 +5,7 @@ import { Feather } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useColors } from '@/hooks/useColors';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { FpgaBuildPanel } from '@/components/FpgaBuildPanel';
 import { exportDesignPackage, hasBlockingIssues } from '@/lib/exportDesign';
 import {
   getGetProjectQueryKey,
@@ -174,10 +175,12 @@ export function HdlPanel({ projectId, project }: Props) {
         </Text>
       )}
 
+      <FpgaBuildPanel projectId={projectId} hdlCode={project.hdlCode} testbench={project.testbench} latestBuild={project.fpgaBuild} />
+
       {/* ── AI Synthesis Estimate ─────────────────────────── */}
       <View style={[styles.exportSection, { borderColor: colors.border }]}>
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-          Synthesis estimate
+          AI synthesis estimate (not a real build)
         </Text>
         <Text style={[styles.hint, { color: colors.mutedForeground }]}>
           SI-estimated FPGA resource usage and timing on a Xilinx Artix-7 —

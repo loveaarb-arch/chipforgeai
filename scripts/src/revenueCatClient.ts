@@ -4,7 +4,7 @@ import { createClient } from "@replit/revenuecat-sdk/client";
 const API_HOST = "https://api.revenuecat.com";
 const API_BASE = `${API_HOST}/v2`;
 
-function headersToPlain(init?: HeadersInit | Headers | null): Record<string, string> {
+function headersToPlain(init?: ConstructorParameters<typeof Headers>[0] | null): Record<string, string> {
   const out: Record<string, string> = {};
   if (!init) return out;
   if (typeof (init as Headers).forEach === "function") {
@@ -26,7 +26,7 @@ export async function getUncachableRevenueCatClient() {
 
   const client = createClient({
     baseUrl: API_BASE,
-    fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    fetch: async (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> => {
       // The SDK may pass a Request object as `input` with method/body/headers on it.
       const req = input instanceof Request ? input : null;
 

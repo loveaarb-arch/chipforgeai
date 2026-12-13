@@ -3,6 +3,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+const { createExpoBuildEnvironment } = require('./configure-clerk-build.cjs');
 
 let metroProcess = null;
 
@@ -130,24 +131,16 @@ function getExpoPublicReplId() {
 }
 
 async function startMetro(expoPublicDomain, expoPublicReplId) {
+  const env = createExpoBuildEnvironment(process.env, expoPublicDomain, expoPublicReplId);
   const isRunning = await checkMetroHealth();
   if (isRunning) {
-    console.log('Metro already running');
-    return;
+    throw new Error(
+      'A Metro server is already running on the build port. Refusing to reuse an unverified build environment.',
+    );
   }
 
   console.log('Starting Metro...');
-  console.log(`Setting EXPO_PUBLIC_DOMAIN=${expoPublicDomain}`);
-  const clerkProxyUrl = process.env.CLERK_PROXY_URL
-    ? `https://${expoPublicDomain}${process.env.CLERK_PROXY_URL}`
-    : '';
-  const env = {
-    ...process.env,
-    EXPO_PUBLIC_DOMAIN: expoPublicDomain,
-    EXPO_PUBLIC_REPL_ID: expoPublicReplId,
-    EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.CLERK_PUBLISHABLE_KEY || '',
-    EXPO_PUBLIC_CLERK_PROXY_URL: clerkProxyUrl,
-  };
+  console.log('Validated backend and Clerk build configuration (key values omitted)');
 
   if (expoPublicReplId) {
     console.log(`Setting EXPO_PUBLIC_REPL_ID=${expoPublicReplId}`);

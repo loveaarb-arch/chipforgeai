@@ -13,6 +13,9 @@ export const chipProjectsTable = pgTable("chip_projects", {
   description: text("description"),
   currentVersionNumber: integer("current_version_number").notNull().default(0),
   encryptedDesign: text("encrypted_design").notNull(),
+  // Independent from mutable HDL/architecture edits: concurrent AI responses
+  // must never overwrite hardware build progress or downloadable-file metadata.
+  encryptedFpgaBuild: text("encrypted_fpga_build"),
   // Set permanently once a chat message in this project is flagged by the
   // safety classifier. A locked project can no longer send chat messages —
   // the user must start a new project. This does not affect any other

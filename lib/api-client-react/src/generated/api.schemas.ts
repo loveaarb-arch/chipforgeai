@@ -5,8 +5,165 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface BillingDocument { [key: string]: unknown }
+
+export interface UsageAccount {
+  allowanceVersion: number;
+  monthStart: string;
+  monthEnd: string;
+  paidBuilds: number;
+  /** Monthly AI provider cost in nanodollars */
+  aiSpentNanos: string;
+  aiReservedNanos: string;
+  /** Purchased retail AI credit in nanodollars; never expires */
+  aiCreditNanos: string;
+  aiCreditReservedNanos: string;
+  /** Monthly retail AI overage charged at twice provider cost */
+  aiChargedNanos: string;
+  anchor: string;
+  cycleStart: string;
+  cycleEnd: string;
+  included: number;
+  paid: number;
+  input: number;
+  output: number;
+  reasoning: number;
+  builds: number;
+  runtimeMs: number;
+  downloadBytes: number;
+  storedBytes: number;
+  reservedInput: number;
+  reservedOutput: number;
+  reservedRuntimeMs: number;
+  reservedStorageBytes: number;
+  reservedDownloadBytes: number;
+}
+
+export interface UsageSnapshot {
+  enabled: boolean;
+  access: BillingDocument;
+  account: UsageAccount | null;
+  policy: BillingDocument;
+  warnings: string[];
+}
+
+export interface FpgaToolchain {
+  available: boolean;
+  target: string;
+  tools: string[];
+  limitations: string[];
+}
+
+export interface FpgaSource {
+  /** @maxLength 80 */
+  name: string;
+  /** @maxLength 120000 */
+  content: string;
+}
+
+export type FpgaBuildInputLanguage = typeof FpgaBuildInputLanguage[keyof typeof FpgaBuildInputLanguage];
+
+
+export const FpgaBuildInputLanguage = {
+  verilog: 'verilog',
+  vhdl: 'vhdl',
+} as const;
+
+export type FpgaBuildInputMode = typeof FpgaBuildInputMode[keyof typeof FpgaBuildInputMode];
+
+
+export const FpgaBuildInputMode = {
+  synthesis: 'synthesis',
+  bitstream: 'bitstream',
+} as const;
+
+export interface FpgaBuildInput {
+  /**
+     * @minItems 1
+     * @maxItems 12
+     */
+  sources: FpgaSource[];
+  language: FpgaBuildInputLanguage;
+  /** @maxLength 64 */
+  topModule: string;
+  mode: FpgaBuildInputMode;
+  /**
+     * @minimum 0.1
+     * @maximum 250
+     */
+  clockMhz: number;
+  /** @maxLength 64 */
+  clockPort: string;
+  /** @maxLength 16000 */
+  pcf: string;
+  /**
+     * @maxLength 120000
+     * @nullable
+     */
+  testbench?: string | null;
+  /**
+     * @maxLength 64
+     * @nullable
+     */
+  testbenchTop?: string | null;
+}
+
+export type FpgaBuildStageStatus = typeof FpgaBuildStageStatus[keyof typeof FpgaBuildStageStatus];
+
+
+export const FpgaBuildStageStatus = {
+  passed: 'passed',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
+export interface FpgaBuildStage {
+  name: string;
+  status: FpgaBuildStageStatus;
+  log: string;
+  durationMs: number;
+}
+
+export type FpgaBuildStatus = typeof FpgaBuildStatus[keyof typeof FpgaBuildStatus];
+
+
+export const FpgaBuildStatus = {
+  running: 'running',
+  passed: 'passed',
+  failed: 'failed',
+} as const;
+
+export type FpgaBuildMode = typeof FpgaBuildMode[keyof typeof FpgaBuildMode];
+
+
+export const FpgaBuildMode = {
+  synthesis: 'synthesis',
+  bitstream: 'bitstream',
+} as const;
+
+export interface FpgaBuild {
+  id: string;
+  status: FpgaBuildStatus;
+  mode: FpgaBuildMode;
+  target: string;
+  stages: FpgaBuildStage[];
+  timingSummary: string;
+  holdStatus: string;
+  files: string[];
+  startedAt: string;
+  /** @nullable */
+  finishedAt: string | null;
+}
+
+export interface FpgaBuildFile {
+  fileName: string;
+  mimeType: string;
+  base64: string;
+}
+
 export interface AccountAccess {
   complimentaryAccess: boolean;
+  subscribed: boolean;
 }
 
 export interface HealthStatus {
@@ -101,6 +258,7 @@ export interface ChipProjectSummary {
 }
 
 export interface ChipProject {
+  fpgaBuild?: FpgaBuild | null;
   id: number;
   name: string;
   /** @nullable */

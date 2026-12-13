@@ -7,9 +7,11 @@
  */
 import type { ChipDesign } from './chipDesign';
 import type { DesignFinding } from './designFinding';
+import type { FpgaBuild } from './fpgaBuild';
 import type { SynthesisResult } from './synthesisResult';
 
 export interface ChipProject {
+  fpgaBuild?: FpgaBuild | null;
   id: number;
   name: string;
   /** @nullable */

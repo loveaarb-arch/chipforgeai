@@ -19,11 +19,200 @@ tags:
   - name: design
     description: AI generation, validation, and simulation
 paths:
+  /account/usage:
+    get:
+      operationId: getAccountUsage
+      tags: [account]
+      summary: Verified account consumption and three-month allowance
+      responses:
+        "200":
+          description: Usage snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageSnapshot" }
+  /account/usage/products:
+    get:
+      operationId: getUsageProducts
+      tags: [account]
+      responses:
+        "200":
+          description: Verified production consumable catalog and readiness
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillingDocument" }
+  /account/usage/reconcile:
+    post:
+      operationId: reconcileUsagePurchases
+      tags: [account]
+      summary: Re-fetch verified purchases, never trust client purchase success
+      responses:
+        "200":
+          description: Reconciled purchase state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillingDocument" }
+  /owner/finances:
+    get:
+      operationId: getOwnerFinances
+      tags: [account]
+      responses:
+        "200":
+          description: Owner-only observed usage, assumptions, expenses and forecasts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillingDocument" }
+  /owner/finances/settings:
+    put:
+      operationId: updateOwnerBillingSettings
+      tags: [account]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BillingDocument" }
+      responses:
+        "200":
+          description: Saved owner settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillingDocument" }
+  /owner/finances/expenses:
+    post:
+      operationId: addOwnerExpense
+      tags: [account]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BillingDocument" }
+      responses:
+        "201":
+          description: Expense saved with owner-entered provenance
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillingDocument" }
+  /owner/finances/expenses/{expenseId}:
+    delete:
+      operationId: deleteOwnerExpense
+      tags: [account]
+      parameters:
+        - name: expenseId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Expense deleted
+  /owner/finances/reconcile:
+    post:
+      operationId: reconcileOwnerUsage
+      tags: [account]
+      summary: Resolve an uncertain request using explicitly owner-entered provider evidence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BillingDocument" }
+      responses:
+        "200":
+          description: Usage reconciled with audit provenance
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BillingDocument" }
+  /fpga/toolchain:
+    get:
+      operationId: getFpgaToolchain
+      tags: [projects]
+      summary: Check availability of the open-source FPGA toolchain
+      responses:
+        "200":
+          description: Toolchain and process isolation availability
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FpgaToolchain"
+  /projects/{id}/fpga-builds:
+    post:
+      operationId: startFpgaBuild
+      tags: [projects]
+      summary: Run a real isolated FPGA build without proprietary software
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FpgaBuildInput"
+      responses:
+        "202":
+          description: Build accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FpgaBuild"
+        "400":
+          description: Invalid input
+        "402":
+          description: Paid access required
+        "409":
+          description: A build is already running
+        "503":
+          description: Toolchain or isolation unavailable
+  /projects/{id}/fpga-builds/{buildId}:
+    get:
+      operationId: getFpgaBuild
+      tags: [projects]
+      summary: Get real build stages and timing results
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: buildId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-f0-9-]{36}$" }
+      responses:
+        "200":
+          description: Build state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FpgaBuild"
+  /projects/{id}/fpga-builds/{buildId}/files/{fileName}:
+    get:
+      operationId: getFpgaBuildFile
+      tags: [projects]
+      summary: Download a private build file after ownership and payment checks
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: buildId
+          in: path
+          required: true
+          schema: { type: string, pattern: "^[a-f0-9-]{36}$" }
+        - name: fileName
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: File bytes encoded for native sharing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FpgaBuildFile"
   /account/access:
     get:
       operationId: getAccountAccess
       tags: [account]
-      summary: Check complimentary access for the signed-in account
+      summary: Verify paid or creator-only access for the signed-in account
       responses:
         "200":
           description: Account access verified
@@ -707,11 +896,134 @@ paths:
 
 components:
   schemas:
+    BillingDocument:
+      type: object
+      additionalProperties: true
+    UsageSnapshot:
+      type: object
+      required: [enabled, access, account, policy, warnings]
+      properties:
+        enabled: { type: boolean }
+        access: { $ref: "#/components/schemas/BillingDocument" }
+        account:
+          anyOf:
+            - { $ref: "#/components/schemas/UsageAccount" }
+            - { type: "null" }
+        policy: { $ref: "#/components/schemas/BillingDocument" }
+        warnings:
+          type: array
+          items: { type: string }
+    UsageAccount:
+      type: object
+      required: [anchor, cycleStart, cycleEnd, included, paid, input, output, reasoning, builds, runtimeMs, downloadBytes, storedBytes, reservedInput, reservedOutput, reservedRuntimeMs, reservedStorageBytes, reservedDownloadBytes, allowanceVersion, monthStart, monthEnd, paidBuilds, aiSpentNanos, aiReservedNanos, aiCreditNanos, aiCreditReservedNanos, aiChargedNanos]
+      properties:
+        allowanceVersion: { type: integer }
+        monthStart: { type: string }
+        monthEnd: { type: string }
+        paidBuilds: { type: integer }
+        aiSpentNanos: { type: string, description: Monthly AI provider cost in nanodollars }
+        aiReservedNanos: { type: string }
+        aiCreditNanos: { type: string, description: Purchased retail AI credit in nanodollars; never expires }
+        aiCreditReservedNanos: { type: string }
+        aiChargedNanos: { type: string, description: Monthly retail AI overage charged at twice provider cost }
+        anchor: { type: string }
+        cycleStart: { type: string }
+        cycleEnd: { type: string }
+        included: { type: integer }
+        paid: { type: integer }
+        input: { type: integer }
+        output: { type: integer }
+        reasoning: { type: integer }
+        builds: { type: integer }
+        runtimeMs: { type: integer }
+        downloadBytes: { type: integer }
+        storedBytes: { type: integer }
+        reservedInput: { type: integer }
+        reservedOutput: { type: integer }
+        reservedRuntimeMs: { type: integer }
+        reservedStorageBytes: { type: integer }
+        reservedDownloadBytes: { type: integer }
+    FpgaToolchain:
+      type: object
+      required: [available, target, tools, limitations]
+      properties:
+        available: { type: boolean }
+        target: { type: string }
+        tools:
+          type: array
+          items: { type: string }
+        limitations:
+          type: array
+          items: { type: string }
+    FpgaSource:
+      type: object
+      required: [name, content]
+      properties:
+        name: { type: string, maxLength: 80 }
+        content: { type: string, maxLength: 120000 }
+    FpgaBuildInput:
+      type: object
+      required: [sources, language, topModule, mode, clockMhz, clockPort, pcf]
+      properties:
+        sources:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            $ref: "#/components/schemas/FpgaSource"
+        language: { type: string, enum: [verilog, vhdl] }
+        topModule: { type: string, maxLength: 64 }
+        mode: { type: string, enum: [synthesis, bitstream] }
+        clockMhz: { type: number, minimum: 0.1, maximum: 250 }
+        clockPort: { type: string, maxLength: 64 }
+        pcf: { type: string, maxLength: 16000 }
+        testbench:
+          type: ["string", "null"]
+          maxLength: 120000
+        testbenchTop:
+          type: ["string", "null"]
+          maxLength: 64
+    FpgaBuildStage:
+      type: object
+      required: [name, status, log, durationMs]
+      properties:
+        name: { type: string }
+        status: { type: string, enum: [passed, failed, skipped] }
+        log: { type: string }
+        durationMs: { type: integer }
+    FpgaBuild:
+      type: object
+      required: [id, status, mode, target, stages, timingSummary, holdStatus, files, startedAt, finishedAt]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [running, passed, failed] }
+        mode: { type: string, enum: [synthesis, bitstream] }
+        target: { type: string }
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/FpgaBuildStage"
+        timingSummary: { type: string }
+        holdStatus: { type: string }
+        files:
+          type: array
+          items: { type: string }
+        startedAt: { type: string }
+        finishedAt: { type: ["string", "null"] }
+    FpgaBuildFile:
+      type: object
+      required: [fileName, mimeType, base64]
+      properties:
+        fileName: { type: string }
+        mimeType: { type: string }
+        base64: { type: string }
     AccountAccess:
       type: object
-      required: [complimentaryAccess]
+      required: [complimentaryAccess, subscribed]
       properties:
         complimentaryAccess:
+          type: boolean
+        subscribed:
           type: boolean
     HealthStatus:
       type: object
@@ -888,6 +1200,10 @@ components:
     ChipProject:
       type: object
       properties:
+        fpgaBuild:
+          anyOf:
+            - $ref: "#/components/schemas/FpgaBuild"
+            - type: "null"
         id:
           type: integer
         name:

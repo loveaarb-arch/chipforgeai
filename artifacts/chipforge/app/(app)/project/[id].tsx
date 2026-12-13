@@ -24,23 +24,25 @@ import {
 
 // Expo Router loads route modules during startup, even on the sign-in screen.
 // Defer project-only panels (and their native dependencies) until opened.
-const ChatPanel = React.lazy(() =>
-  import('@/components/ChatPanel').then(({ ChatPanel }) => ({ default: ChatPanel })),
+// Use deferred require, not import(): the native preview must use the same
+// Metro module registry as the initial bundle, not a separately loaded chunk.
+const ChatPanel = React.lazy<typeof import('@/components/ChatPanel').ChatPanel>(() =>
+  Promise.resolve({ default: require('@/components/ChatPanel').ChatPanel }),
 );
-const BuildWorkspace = React.lazy(() =>
-  import('@/components/BuildWorkspace').then(({ BuildWorkspace }) => ({ default: BuildWorkspace })),
+const BuildWorkspace = React.lazy<typeof import('@/components/BuildWorkspace').BuildWorkspace>(() =>
+  Promise.resolve({ default: require('@/components/BuildWorkspace').BuildWorkspace }),
 );
-const DesignCanvasView = React.lazy(() =>
-  import('@/components/DesignCanvasView').then(({ DesignCanvasView }) => ({ default: DesignCanvasView })),
+const DesignCanvasView = React.lazy<typeof import('@/components/DesignCanvasView').DesignCanvasView>(() =>
+  Promise.resolve({ default: require('@/components/DesignCanvasView').DesignCanvasView }),
 );
-const ValidationPanel = React.lazy(() =>
-  import('@/components/ValidationPanel').then(({ ValidationPanel }) => ({ default: ValidationPanel })),
+const ValidationPanel = React.lazy<typeof import('@/components/ValidationPanel').ValidationPanel>(() =>
+  Promise.resolve({ default: require('@/components/ValidationPanel').ValidationPanel }),
 );
-const HdlPanel = React.lazy(() =>
-  import('@/components/HdlPanel').then(({ HdlPanel }) => ({ default: HdlPanel })),
+const HdlPanel = React.lazy<typeof import('@/components/HdlPanel').HdlPanel>(() =>
+  Promise.resolve({ default: require('@/components/HdlPanel').HdlPanel }),
 );
-const VersionsPanel = React.lazy(() =>
-  import('@/components/VersionsPanel').then(({ VersionsPanel }) => ({ default: VersionsPanel })),
+const VersionsPanel = React.lazy<typeof import('@/components/VersionsPanel').VersionsPanel>(() =>
+  Promise.resolve({ default: require('@/components/VersionsPanel').VersionsPanel }),
 );
 
 type Tab = 'chat' | 'build' | 'diagram' | 'validate' | 'hdl' | 'versions';

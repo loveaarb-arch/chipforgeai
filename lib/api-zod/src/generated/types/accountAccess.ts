@@ -8,4 +8,5 @@
 
 export interface AccountAccess {
   complimentaryAccess: boolean;
+  subscribed: boolean;
 }

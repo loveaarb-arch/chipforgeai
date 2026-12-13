@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   FlatList,
   Modal,
@@ -14,7 +14,9 @@ import { useColors } from '@/hooks/useColors';
 import { ProjectCard } from '@/components/ProjectCard';
 import { AuthTextField } from '@/components/AuthTextField';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { useBillingAccess } from '@/lib/billing';
 import { useQueryClient } from '@tanstack/react-query';
+import { startupTrace } from '../../diagnostics/trace';
 import {
   getListProjectsQueryKey,
   useCreateProject,
@@ -22,14 +24,27 @@ import {
 } from '@workspace/api-client-react';
 
 export default function ProjectListScreen() {
+  startupTrace.mark('home', 'started');
   const colors = useColors();
   const router = useRouter();
   const { user } = useUser();
   const { signOut } = useClerk();
 
+  const { isOwner } = useBillingAccess();
   const queryClient = useQueryClient();
-  const { data: projects, isLoading, refetch, isRefetching } = useListProjects();
+  const { data: projects, isLoading, refetch, isRefetching, isSuccess, isError, error } = useListProjects();
   const createProject = useCreateProject();
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => startupTrace.ready('home-rendered'));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    startupTrace.mark('projectsApi', 'started');
+    if (isError) startupTrace.error('projectsApi', error);
+    else if (isSuccess) startupTrace.mark('projectsApi', 'completed');
+  }, [isError, isSuccess, error]);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [name, setName] = useState('');
@@ -58,13 +73,38 @@ export default function ProjectListScreen() {
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
           {user?.firstName ? `${user.firstName}'s Designs` : 'Designs'}
         </Text>
+        <View style={styles.headerActions}>
+        <Pressable
+          onPress={() => router.push('/(app)/usage')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Usage and tokens"
+          testID="nav-usage"
+          style={[styles.signOutBtn, { borderColor: colors.border }]}
+        >
+          <Feather name="activity" size={14} color={colors.primary} />
+        </Pressable>
+        {isOwner ? (
+          <Pressable
+            onPress={() => router.push('/(app)/finances')}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Owner finances"
+            testID="nav-finances"
+            style={[styles.signOutBtn, { borderColor: colors.border }]}
+          >
+            <Feather name="bar-chart-2" size={14} color={colors.warning} />
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => signOut()}
+          accessibilityLabel="Sign out"
           hitSlop={12}
           style={[styles.signOutBtn, { borderColor: colors.border }]}
         >
           <Feather name="log-out" size={14} color={colors.mutedForeground} />
         </Pressable>
+        </View>
       </View>
 
       {/* List */}
@@ -180,6 +220,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     marginTop: 1,
   },
+  headerActions: { flexDirection: 'row', gap: 8 },
   signOutBtn: {
     width: 32,
     height: 32,

@@ -15,6 +15,7 @@ interface Props {
   loading?: boolean;
   variant?: 'primary' | 'secondary' | 'destructive';
   style?: ViewStyle;
+  testID?: string;
 }
 
 export function PrimaryButton({
@@ -24,6 +25,7 @@ export function PrimaryButton({
   loading,
   variant = 'primary',
   style,
+  testID,
 }: Props) {
   const colors = useColors();
   const isDisabled = disabled || loading;
@@ -47,6 +49,9 @@ export function PrimaryButton({
 
   return (
     <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!isDisabled }}
       onPress={onPress}
       disabled={isDisabled}
       style={({ pressed }) => [

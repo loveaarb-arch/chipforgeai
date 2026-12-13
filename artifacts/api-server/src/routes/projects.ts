@@ -2,6 +2,10 @@ import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { chipChatMessagesTable, chipProjectVersionsTable, chipProjectsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { deleteProjectBuildFiles } from "../lib/fpga/artifactStore";
+import { buildIsStale } from "../lib/fpga/buildService";
+import { decryptJson } from "../lib/crypto";
+import type { FpgaBuild } from "@workspace/api-zod";
 import {
   CreateProjectBody,
   CreateProjectResponse,
@@ -45,7 +49,10 @@ import {
   ValidateProjectDesignResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/requireAuth";
-import { logger } from "../lib/logger";
+import { requirePaidAccess } from "../middlewares/requirePaidAccess";
+import { usageContext } from "../lib/billing/meter";
+import { decryptText, encryptText } from "../lib/crypto";
+import { requestLimits } from "../middlewares/requestLimits";
 import {
   buildLockedProjectMessage,
   buildRefusalMessage,
@@ -78,6 +85,17 @@ import {
 const router: IRouter = Router();
 
 router.use(requireAuth);
+router.use(requestLimits(120, 60_000));
+router.use(requirePaidAccess);
+router.use(usageContext);
+const aiLimit = requestLimits(12, 60_000);
+router.use((req, res, next) => {
+  if (req.method === "POST" && /\/(chat|hdl|constraints|review|critique|testbench|synthesise|validate)/.test(req.path)) {
+    aiLimit(req, res, next);
+  } else {
+    next();
+  }
+});
 
 router.get("/projects", async (req, res) => {
   const projects = await listOwnedProjects(req.userId!);
@@ -90,8 +108,8 @@ router.post("/projects", async (req, res) => {
     .insert(chipProjectsTable)
     .values({
       ownerId: req.userId!,
-      name: body.name,
-      description: body.description ?? null,
+      name: encryptText(body.name),
+      description: encryptText(body.description ?? null),
       currentVersionNumber: 0,
       encryptedDesign: encryptDesign(EMPTY_DESIGN),
     })
@@ -120,9 +138,9 @@ router.patch("/projects/:id", async (req, res) => {
   const [updated] = await db
     .update(chipProjectsTable)
     .set({
-      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.name !== undefined ? { name: encryptText(body.name) } : {}),
       ...(body.description !== undefined
-        ? { description: body.description }
+        ? { description: encryptText(body.description) }
         : {}),
     })
     .where(eq(chipProjectsTable.id, id))
@@ -137,7 +155,16 @@ router.delete("/projects/:id", async (req, res) => {
     res.status(result.status).json({ error: result.error });
     return;
   }
-  await db.delete(chipProjectsTable).where(eq(chipProjectsTable.id, id));
+  const deleted = await db.transaction(async (tx) => {
+    const [project] = await tx.select().from(chipProjectsTable).where(eq(chipProjectsTable.id, id)).for("update");
+    if (!project || project.ownerId !== req.userId) return true;
+    const build = project.encryptedFpgaBuild ? decryptJson<FpgaBuild>(project.encryptedFpgaBuild) : null;
+    if (build?.status === "running" && !buildIsStale(build)) return false;
+    await deleteProjectBuildFiles(id);
+    await tx.delete(chipProjectsTable).where(eq(chipProjectsTable.id, id));
+    return true;
+  });
+  if (!deleted) { res.status(409).json({ error: "Wait for the active hardware build to finish before deleting this project." }); return; }
   res.status(204).end();
 });
 
@@ -197,8 +224,8 @@ router.post("/projects/:id/versions", async (req, res) => {
     .values({
       projectId: id,
       versionNumber: nextVersionNumber,
-      label: body.label ?? null,
-      changeNote: body.changeNote ?? null,
+      label: encryptText(body.label ?? null),
+      changeNote: encryptText(body.changeNote ?? null),
       encryptedDesign: result.project.encryptedDesign,
     })
     .returning();
@@ -271,14 +298,14 @@ router.post("/projects/:id/chat", async (req, res) => {
   if (result.project.locked) {
     const [userMessageRow] = await db
       .insert(chipChatMessagesTable)
-      .values({ projectId: id, role: "user", content: body.content, blocked: true })
+      .values({ projectId: id, role: "user", content: encryptText(body.content), blocked: true })
       .returning();
     const [assistantMessageRow] = await db
       .insert(chipChatMessagesTable)
       .values({
         projectId: id,
         role: "assistant",
-        content: buildLockedProjectMessage(result.project.lockedCategory),
+        content: encryptText(buildLockedProjectMessage(result.project.lockedCategory)),
         blocked: true,
       })
       .returning();
@@ -300,14 +327,14 @@ router.post("/projects/:id/chat", async (req, res) => {
     .values({
       projectId: id,
       role: "user",
-      content: body.content,
+      content: encryptText(body.content),
       blocked: !safety.allowed,
     })
     .returning();
 
   if (!safety.allowed) {
     req.log.warn(
-      { projectId: id, category: safety.category },
+      { projectId: id },
       "Chat message blocked by safety filter — locking project",
     );
     const [lockedProject] = await db
@@ -320,7 +347,7 @@ router.post("/projects/:id/chat", async (req, res) => {
       .values({
         projectId: id,
         role: "assistant",
-        content: buildRefusalMessage(safety.category),
+        content: encryptText(buildRefusalMessage(safety.category)),
         blocked: true,
       })
       .returning();
@@ -346,8 +373,8 @@ router.post("/projects/:id/chat", async (req, res) => {
       .values({
         projectId: id,
         role: "assistant",
-        content:
-          "Hello! Chip Forge SI lets you design custom silicon chips from your phone. Build block diagrams by adding components and drawing connections, then let SI generate production-ready Verilog HDL, a JSON netlist, and XDC/SDC constraint files — ready to hand off to an EDA tool or fabrication engineer. Export your full design package as a single file. No hardware lab required. How may I assist you today?",
+        content: encryptText(
+          "Hello! Chip Forge SI lets you design custom silicon chips from your phone. Build block diagrams by adding components and drawing connections, then let SI generate production-ready Verilog HDL, a JSON netlist, and XDC/SDC constraint files — ready to hand off to an EDA tool or fabrication engineer. Export your full design package as a single file. No hardware lab required. How may I assist you today?"),
         blocked: false,
       })
       .returning();
@@ -366,8 +393,9 @@ router.post("/projects/:id/chat", async (req, res) => {
   const priorMessages = await listChatMessages(id);
   const recentHistory = priorMessages
     .filter((m) => m.id !== userMessageRow!.id)
-    .slice(-10)
-    .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+    .filter((m) => !m.blocked)
+    .slice(-4)
+    .map((m) => ({ role: m.role as "user" | "assistant", content: decryptText(m.content) }));
 
   const { design, explanation } = await generateArchitecture({
     userMessage: body.content,
@@ -404,7 +432,7 @@ router.post("/projects/:id/chat", async (req, res) => {
     .values({
       projectId: id,
       role: "assistant",
-      content: explanation,
+      content: encryptText(explanation),
       blocked: false,
     })
     .returning();

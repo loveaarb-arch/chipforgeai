@@ -9,10 +9,209 @@ import * as zod from 'zod';
 
 
 /**
- * @summary Check complimentary access for the signed-in account
+ * @summary Verified account consumption and three-month allowance
+ */
+export const GetAccountUsageResponse = zod.object({
+  "enabled": zod.boolean(),
+  "access": zod.record(zod.string(), zod.unknown()),
+  "account": zod.union([zod.object({
+  "allowanceVersion": zod.number(),
+  "monthStart": zod.string(),
+  "monthEnd": zod.string(),
+  "paidBuilds": zod.number(),
+  "aiSpentNanos": zod.string().describe('Monthly AI provider cost in nanodollars'),
+  "aiReservedNanos": zod.string(),
+  "aiCreditNanos": zod.string().describe('Purchased retail AI credit in nanodollars; never expires'),
+  "aiCreditReservedNanos": zod.string(),
+  "aiChargedNanos": zod.string().describe('Monthly retail AI overage charged at twice provider cost'),
+  "anchor": zod.string(),
+  "cycleStart": zod.string(),
+  "cycleEnd": zod.string(),
+  "included": zod.number(),
+  "paid": zod.number(),
+  "input": zod.number(),
+  "output": zod.number(),
+  "reasoning": zod.number(),
+  "builds": zod.number(),
+  "runtimeMs": zod.number(),
+  "downloadBytes": zod.number(),
+  "storedBytes": zod.number(),
+  "reservedInput": zod.number(),
+  "reservedOutput": zod.number(),
+  "reservedRuntimeMs": zod.number(),
+  "reservedStorageBytes": zod.number(),
+  "reservedDownloadBytes": zod.number()
+}),zod.null()]),
+  "policy": zod.record(zod.string(), zod.unknown()),
+  "warnings": zod.array(zod.string())
+})
+
+
+export const GetUsageProductsResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary Re-fetch verified purchases, never trust client purchase success
+ */
+export const ReconcileUsagePurchasesResponse = zod.record(zod.string(), zod.unknown())
+
+
+export const GetOwnerFinancesResponse = zod.record(zod.string(), zod.unknown())
+
+
+export const UpdateOwnerBillingSettingsBody = zod.record(zod.string(), zod.unknown())
+
+export const UpdateOwnerBillingSettingsResponse = zod.record(zod.string(), zod.unknown())
+
+
+export const AddOwnerExpenseBody = zod.record(zod.string(), zod.unknown())
+
+export const AddOwnerExpenseResponse = zod.record(zod.string(), zod.unknown())
+
+
+export const DeleteOwnerExpenseParams = zod.object({
+  "expenseId": zod.coerce.string()
+})
+
+export const DeleteOwnerExpenseResponse = zod.void()
+
+
+/**
+ * @summary Resolve an uncertain request using explicitly owner-entered provider evidence
+ */
+export const ReconcileOwnerUsageBody = zod.record(zod.string(), zod.unknown())
+
+export const ReconcileOwnerUsageResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary Check availability of the open-source FPGA toolchain
+ */
+export const GetFpgaToolchainResponse = zod.object({
+  "available": zod.boolean(),
+  "target": zod.string(),
+  "tools": zod.array(zod.string()),
+  "limitations": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Run a real isolated FPGA build without proprietary software
+ */
+export const StartFpgaBuildParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const startFpgaBuildBodySourcesItemNameMax = 80;
+
+export const startFpgaBuildBodySourcesItemContentMax = 120000;
+
+export const startFpgaBuildBodySourcesMax = 12;
+
+export const startFpgaBuildBodyTopModuleMax = 64;
+
+export const startFpgaBuildBodyClockMhzMin = 0.1;
+export const startFpgaBuildBodyClockMhzMax = 250;
+
+export const startFpgaBuildBodyClockPortMax = 64;
+
+export const startFpgaBuildBodyPcfMax = 16000;
+
+export const startFpgaBuildBodyTestbenchMax = 120000;
+
+export const startFpgaBuildBodyTestbenchTopMax = 64;
+
+
+
+export const StartFpgaBuildBody = zod.object({
+  "sources": zod.array(zod.object({
+  "name": zod.string().max(startFpgaBuildBodySourcesItemNameMax),
+  "content": zod.string().max(startFpgaBuildBodySourcesItemContentMax)
+})).min(1).max(startFpgaBuildBodySourcesMax),
+  "language": zod.enum(['verilog', 'vhdl']),
+  "topModule": zod.string().max(startFpgaBuildBodyTopModuleMax),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "clockMhz": zod.number().min(startFpgaBuildBodyClockMhzMin).max(startFpgaBuildBodyClockMhzMax),
+  "clockPort": zod.string().max(startFpgaBuildBodyClockPortMax),
+  "pcf": zod.string().max(startFpgaBuildBodyPcfMax),
+  "testbench": zod.string().max(startFpgaBuildBodyTestbenchMax).nullish(),
+  "testbenchTop": zod.string().max(startFpgaBuildBodyTestbenchTopMax).nullish()
+})
+
+export const StartFpgaBuildResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+})
+
+
+/**
+ * @summary Get real build stages and timing results
+ */
+export const getFpgaBuildPathBuildIdRegExp = new RegExp('^[a-f0-9-]{36}$');
+
+
+export const GetFpgaBuildParams = zod.object({
+  "id": zod.coerce.number(),
+  "buildId": zod.coerce.string().regex(getFpgaBuildPathBuildIdRegExp)
+})
+
+export const GetFpgaBuildResponse = zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+})
+
+
+/**
+ * @summary Download a private build file after ownership and payment checks
+ */
+export const getFpgaBuildFilePathBuildIdRegExp = new RegExp('^[a-f0-9-]{36}$');
+
+
+export const GetFpgaBuildFileParams = zod.object({
+  "id": zod.coerce.number(),
+  "buildId": zod.coerce.string().regex(getFpgaBuildFilePathBuildIdRegExp),
+  "fileName": zod.coerce.string()
+})
+
+export const GetFpgaBuildFileResponse = zod.object({
+  "fileName": zod.string(),
+  "mimeType": zod.string(),
+  "base64": zod.string()
+})
+
+
+/**
+ * @summary Verify paid or creator-only access for the signed-in account
  */
 export const GetAccountAccessResponse = zod.object({
-  "complimentaryAccess": zod.boolean()
+  "complimentaryAccess": zod.boolean(),
+  "subscribed": zod.boolean()
 })
 
 
@@ -52,6 +251,23 @@ export const CreateProjectBody = zod.object({
 })
 
 export const CreateProjectResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -120,6 +336,23 @@ export const GetProjectParams = zod.object({
 })
 
 export const GetProjectResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -196,6 +429,23 @@ export const UpdateProjectBody = zod.object({
 })
 
 export const UpdateProjectResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -296,6 +546,23 @@ export const UpdateProjectDesignBody = zod.object({
 })
 
 export const UpdateProjectDesignResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -466,6 +733,23 @@ export const RestoreProjectVersionParams = zod.object({
 })
 
 export const RestoreProjectVersionResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -575,6 +859,23 @@ export const SendProjectChatMessageResponse = zod.object({
 }),
   "blocked": zod.boolean(),
   "project": zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -661,6 +962,23 @@ export const GenerateProjectHdlParams = zod.object({
 })
 
 export const GenerateProjectHdlResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -730,6 +1048,23 @@ export const GenerateProjectConstraintsParams = zod.object({
 })
 
 export const GenerateProjectConstraintsResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -799,6 +1134,23 @@ export const SynthesiseProjectParams = zod.object({
 })
 
 export const SynthesiseProjectResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -868,6 +1220,23 @@ export const ReviewProjectHdlParams = zod.object({
 })
 
 export const ReviewProjectHdlResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -937,6 +1306,23 @@ export const CritiqueProjectDesignParams = zod.object({
 })
 
 export const CritiqueProjectDesignResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
@@ -1006,6 +1392,23 @@ export const GenerateProjectTestbenchParams = zod.object({
 })
 
 export const GenerateProjectTestbenchResponse = zod.object({
+  "fpgaBuild": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.enum(['running', 'passed', 'failed']),
+  "mode": zod.enum(['synthesis', 'bitstream']),
+  "target": zod.string(),
+  "stages": zod.array(zod.object({
+  "name": zod.string(),
+  "status": zod.enum(['passed', 'failed', 'skipped']),
+  "log": zod.string(),
+  "durationMs": zod.number()
+})),
+  "timingSummary": zod.string(),
+  "holdStatus": zod.string(),
+  "files": zod.array(zod.string()),
+  "startedAt": zod.string(),
+  "finishedAt": zod.string().nullable()
+}),zod.null()]).optional(),
   "id": zod.number(),
   "name": zod.string(),
   "description": zod.string().nullable(),
