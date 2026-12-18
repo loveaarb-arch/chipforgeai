@@ -3,20 +3,17 @@ import { RefreshControl, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  getGetOwnerFinancesQueryKey, getGetUsageProductsQueryKey, useAddOwnerExpense, useDeleteOwnerExpense, useGetOwnerFinances,
+  getGetOwnerFinancesQueryKey, getGetUsageProductsQueryKey, useGetOwnerFinances,
   useReconcileOwnerUsage, useUpdateOwnerBillingSettings,
 } from '@workspace/api-client-react';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { useColors } from '@/hooks/useColors';
 import {
   FINITE_REFRESH, errorMessage, fmtBytes, fmtInt, fmtMs, fmtUsdCents, ownerFinances, productLabel, useBillingAccess,
-  type ExpenseView, type PolicyView, type ScenarioView,
+  type PolicyView,
 } from '@/lib/billing';
 import { Notice, Section, SkeletonBlock, Stat, s } from '@/components/billing/ui';
 import { PolicyEditor } from '@/components/billing/PolicyEditor';
-import { ScenarioEditor } from '@/components/billing/ScenarioEditor';
-import { ForecastTable } from '@/components/billing/ForecastTable';
-import { ExpensesPanel } from '@/components/billing/ExpensesPanel';
 import { ReconcilePanel, type ReconcileInput } from '@/components/billing/ReconcilePanel';
 import { PrimaryButton } from '@/components/PrimaryButton';
 
@@ -27,8 +24,6 @@ export default function FinancesScreen() {
   const key = [...getGetOwnerFinancesQueryKey(), readyUserId];
   const q = useGetOwnerFinances({ query: { queryKey: key, enabled: !!readyUserId && isOwner, ...FINITE_REFRESH } });
   const update = useUpdateOwnerBillingSettings();
-  const addExpense = useAddOwnerExpense();
-  const delExpense = useDeleteOwnerExpense();
   const reconcile = useReconcileOwnerUsage();
   const [msg, setMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const view = ownerFinances(q.data);
@@ -46,11 +41,6 @@ export default function FinancesScreen() {
     if (ok) await qc.invalidateQueries({ queryKey: getGetUsageProductsQueryKey() });
     return ok;
   };
-  const saveScenario = async (scenario: ScenarioView) => {
-    await run(() => update.mutateAsync({ data: { scenario } }), 'Scenario saved. Forecasts updated.', 'Scenario was not saved.');
-  };
-  const onAdd = (e: ExpenseView) => run(() => addExpense.mutateAsync({ data: { ...e } }), 'Expense recorded.', 'Expense was not saved.');
-  const onDelete = (id: string) => { void run(() => delExpense.mutateAsync({ expenseId: id }), 'Expense deleted.', 'Expense was not deleted.'); };
   const onReconcile = (r: ReconcileInput) => run(() => reconcile.mutateAsync({ data: { ...r } }),
     'Owner-entered evidence recorded.', 'Evidence was rejected.');
 
@@ -105,10 +95,6 @@ export default function FinancesScreen() {
 
           <PolicyEditor key={`p-${JSON.stringify(view.policy)}`} policy={view.policy} saving={update.isPending} onSave={savePolicy}
             catalogIssues={view.catalog.issues} catalogReady={view.catalog.ready} />
-          <ScenarioEditor key={`s-${JSON.stringify(view.scenario)}`} scenario={view.scenario} saving={update.isPending} onSave={saveScenario} />
-          <ForecastTable rows={view.forecasts} />
-          <ExpensesPanel expenses={view.expenses} adding={addExpense.isPending}
-            deletingId={delExpense.isPending ? delExpense.variables?.expenseId ?? null : null} onAdd={onAdd} onDelete={onDelete} />
         </>
       )}
     </KeyboardAwareScrollViewCompat>

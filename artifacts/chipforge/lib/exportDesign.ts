@@ -14,16 +14,15 @@ import type { ChipProject, ValidationResult } from '@workspace/api-client-react'
 const PACKAGE_DISCLAIMER = `This is a PRE-TAPEOUT design handoff, not a foundry-ready submission.
 
 It contains the block-diagram design, SI-drafted HDL (Verilog-style) and a
-JSON netlist, and a basic validation report. Before this can go to a foundry,
-a qualified engineer still needs to run, at minimum:
+JSON netlist, and a basic validation report. Next steps required before foundry
+submission:
   - Logic synthesis against a target process/PDK
   - Physical design (floorplanning, placement, routing)
   - DFT (design-for-test) insertion
   - Packaging and pinout finalization
   - Full signoff (timing, power, DRC/LVS) and GDSII/OASIS generation
 
-None of those steps are performed by this app. Treat everything below as a
-starting point for professional review, not as fabrication-ready output.`;
+None of those steps are performed by this app.`;
 
 export interface ExportValidation {
   issues: ValidationResult['issues'];
