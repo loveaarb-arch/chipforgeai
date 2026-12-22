@@ -263,64 +263,8 @@ export function FpgaBuildPanel({ projectId, hdlCode, testbench, latestBuild }: P
     <View style={[styles.section, { borderColor: colors.border }]}>
       <Text style={[styles.title, { color: colors.foreground }]}>Real FPGA build</Text>
       <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-        Runs open-source tools (Yosys and nextpnr, not SI estimates) in an isolated process on our server. Target is
-        fixed: Lattice iCE40UP5K SG48.
+        Runs an isolated FPGA build on our server for the supported iCE40UP5K SG48 target.
       </Text>
-
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        {toolchain.isLoading ? (
-          <Text style={[styles.hint, { color: colors.mutedForeground }]}>Checking toolchain...</Text>
-        ) : toolchain.isError ? (
-          <View style={styles.row}>
-            <Feather name="alert-triangle" size={14} color={colors.warning} />
-            <Text style={[styles.flex, styles.small, { color: colors.foreground }]}>
-              Could not reach the toolchain status endpoint.
-            </Text>
-            <Pressable onPress={() => toolchain.refetch()}>
-              <Text style={[styles.small, { color: colors.primary }]}>Retry</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            <View style={styles.row}>
-              <Feather
-                name={available ? 'check-circle' : 'x-circle'}
-                size={14}
-                color={available ? colors.primary : colors.destructive}
-              />
-              <Text style={[styles.flex, styles.small, { color: colors.foreground }]}>
-                {available
-                  ? `Isolated toolchain available - ${toolchain.data?.target}`
-                  : 'Isolated toolchain unavailable. You can edit sources, but builds cannot start.'}
-              </Text>
-            </View>
-            {toolchain.data?.tools?.length ? (
-              <Text style={[styles.small, { color: colors.mutedForeground }]}>
-                Tools: {toolchain.data.tools.join(', ')}
-              </Text>
-            ) : null}
-            {(toolchain.data?.limitations ?? []).map((l, i) => (
-              <Text key={i} style={[styles.small, { color: colors.mutedForeground }]}>
-                - {l}
-              </Text>
-            ))}
-          </>
-        )}
-      </View>
-
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.small, { color: colors.warning }]}>Limits, stated plainly</Text>
-        {[
-          'No paid vendor-tool license is needed, but hosting and hardware still cost money.',
-          'Only the exact iCE40UP5K SG48 is targeted. Do not program a different device or board with this bitstream.',
-          'nextpnr timing checks are NOT a full hold-time check and NOT manufacturing signoff.',
-          'Builds and files are private to your account. Failed builds still keep their reports.',
-        ].map((t, i) => (
-          <Text key={i} style={[styles.small, { color: colors.mutedForeground }]}>
-            - {t}
-          </Text>
-        ))}
-      </View>
 
       <Text style={[styles.small, { color: colors.mutedForeground }]}>
         Load sample inserts a small Verilog counter (top module top, ports clk and led) with example pins clk=35 and led=11. Those pins are only an example: they MUST match your actual board. The app does not identify your board. Synthesis mode needs no hardware.

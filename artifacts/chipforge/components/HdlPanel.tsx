@@ -183,7 +183,7 @@ export function HdlPanel({ projectId, project }: Props) {
           AI synthesis estimate (not a real build)
         </Text>
         <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-          SI-estimated FPGA resource usage and timing on a Xilinx Artix-7 —
+          SI-estimated FPGA resource usage and timing —
           LUT count, flip-flops, DSP slices, BRAMs, critical-path depth, and
           estimated max clock frequency. Requires HDL to be generated first.
         </Text>
@@ -380,7 +380,7 @@ export function HdlPanel({ projectId, project }: Props) {
           Constraints
         </Text>
         <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-          Generates XDC (Xilinx) and SDC (Synopsys / OpenROAD) constraint
+          Generates XDC and SDC constraint
           files — clock definitions, pin assignments, and timing constraints —
           as a starting point for your EDA tooling. Requires HDL to be
           generated first.

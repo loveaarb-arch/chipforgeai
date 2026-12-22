@@ -145,14 +145,14 @@ ${PACKAGE_DISCLAIMER}`;
 
   if (project.xdcConstraints) {
     body += section(
-      'Constraints — XDC (Xilinx)',
+      'Constraints — XDC',
       '```tcl\n' + project.xdcConstraints + '\n```',
     );
   }
 
   if (project.sdcConstraints) {
     body += section(
-      'Constraints — SDC (Synopsys / OpenROAD)',
+      'Constraints — SDC',
       '```tcl\n' + project.sdcConstraints + '\n```',
     );
   }

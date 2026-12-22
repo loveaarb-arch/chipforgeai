@@ -194,7 +194,7 @@ export function PolicyEditor({ policy, saving, onSave, catalogIssues, catalogRea
           : catalogIssues.map((i) => <Notice key={i} tone="warn">{i}</Notice>)}
       </View>
       <Toggle testID="checkbox-reviewed" label="I reviewed every allowance above" value={reviewed} onChange={setReviewed}
-        description="Required before activation. Allowances limit per-user app usage only; they do not cap your whole Replit bill." />
+        description="Required before activation. Allowances limit per-user app usage only; they do not cap your overall hosting bill." />
       {saveError ? <Notice tone="error" testID="status-policy-error">{saveError}</Notice> : null}
       {saving ? <Text accessibilityLiveRegion="polite" style={[s.small, { color: c.mutedForeground }]}>Saving policy…</Text> : null}
       <View style={[s.row, { flexWrap: 'wrap' }]}>
